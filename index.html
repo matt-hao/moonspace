@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>月球</title>
+<script>
+  // 尽早应用上次选择的主题，避免页面先闪一下另一种颜色
+  try { const t = localStorage.getItem('moon-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  :root {
+    --bg: #070a12;
+    --panel: rgba(255, 255, 255, 0.04);
+    --line: rgba(255, 255, 255, 0.10);
+    --text: #e8e6df;
+    --muted: #9a9aa3;
+    --moon: #e9e4d4;
+    --accent: #f2c66d;
+    --nav-bg: rgba(7, 10, 18, 0.7);
+    --moon-glow: 0 0 80px rgba(242, 228, 190, 0.25), 0 0 200px rgba(242, 228, 190, 0.10);
+    --star-opacity: 1;
+    --dark-side: #1a1d27;
+    --ground: #6f6b62;
+    --ground-top: #9a958a;
+    color-scheme: dark;
+  }
+  /* 浅色主题：手动选择，或系统是浅色且没有手动选深色 */
+  :root[data-theme="light"] {
+    --bg: #f6f4ef;
+    --panel: rgba(255, 255, 255, 0.75);
+    --line: rgba(20, 20, 40, 0.12);
+    --text: #1d1f27;
+    --muted: #5f6270;
+    --accent: #94620c;
+    --nav-bg: rgba(246, 244, 239, 0.8);
+    --moon-glow: 0 12px 50px rgba(60, 50, 20, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.05);
+    --star-opacity: 0;
+    --dark-side: #3a3d48;
+    --ground: #8a857b;
+    --ground-top: #b5afa2;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f6f4ef;
+      --panel: rgba(255, 255, 255, 0.75);
+      --line: rgba(20, 20, 40, 0.12);
+      --text: #1d1f27;
+      --muted: #5f6270;
+      --accent: #94620c;
+      --nav-bg: rgba(246, 244, 239, 0.8);
+      --moon-glow: 0 12px 50px rgba(60, 50, 20, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.05);
+      --star-opacity: 0;
+      --dark-side: #3a3d48;
+      --ground: #8a857b;
+      --ground-top: #b5afa2;
+      color-scheme: light;
+    }
+  }
+  body, nav, .stat, .card, .phase-box { transition: background-color .3s, color .3s, border-color .3s; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+    line-height: 1.75;
+  }
+  #stars { position: fixed; inset: 0; z-index: -1; opacity: var(--star-opacity); transition: opacity .4s; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+
+  nav {
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: blur(10px);
+    background: var(--nav-bg);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .wrap { display: flex; gap: 22px; align-items: center; height: 56px; overflow-x: auto; }
+  nav .logo { font-weight: 700; letter-spacing: 2px; margin-right: auto; white-space: nowrap; }
+  nav a { color: var(--muted); text-decoration: none; font-size: 15px; white-space: nowrap; }
+  nav a:hover { color: var(--text); }
+  #themeBtn { padding: 5px 12px; font-size: 13px; white-space: nowrap; flex-shrink: 0; }
+
+  header.hero {
+    min-height: 88vh;
+    display: grid; place-items: center; text-align: center;
+    padding: 60px 0;
+  }
+  .big-moon {
+    width: min(320px, 70vw); aspect-ratio: 1; border-radius: 50%; margin: 0 auto 36px;
+    background:
+      radial-gradient(circle at 30% 35%, rgba(0,0,0,.18) 0 9%, transparent 10%),
+      radial-gradient(circle at 58% 28%, rgba(0,0,0,.14) 0 12%, transparent 13%),
+      radial-gradient(circle at 45% 62%, rgba(0,0,0,.16) 0 15%, transparent 16%),
+      radial-gradient(circle at 72% 58%, rgba(0,0,0,.10) 0 7%, transparent 8%),
+      radial-gradient(circle at 22% 70%, rgba(0,0,0,.09) 0 5%, transparent 6%),
+      radial-gradient(circle at 35% 30%, #fbf8ee, var(--moon) 45%, #a9a493 100%);
+    box-shadow: var(--moon-glow);
+    animation: float 8s ease-in-out infinite;
+  }
+  @keyframes float { 50% { transform: translateY(-10px); } }
+  @media (prefers-reduced-motion: reduce) { .big-moon { animation: none; } }
+  h1 { font-size: clamp(40px, 8vw, 72px); margin: 0; letter-spacing: 8px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 18px; margin-top: 8px; }
+
+  section { padding: 80px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 30px; margin: 0 0 8px; }
+  .lead { color: var(--muted); margin: 0 0 36px; max-width: 640px; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  .stat .num { font-size: 30px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .stat .label { font-size: 15px; color: var(--text); }
+  .stat .note { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+  .phase-box {
+    display: grid; grid-template-columns: 280px 1fr; gap: 40px; align-items: center;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 32px;
+  }
+  #phaseCanvas { width: 260px; height: 260px; display: block; margin: 0 auto; }
+  .phase-name { font-size: 32px; font-weight: 700; margin: 0; }
+  .phase-info { color: var(--muted); margin: 4px 0 20px; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .phase-btns { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+  button {
+    background: transparent; color: var(--text); border: 1px solid var(--line);
+    border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 14px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  .phase-desc { margin-top: 18px; font-size: 15px; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px; }
+  .card h3 { margin: 0 0 8px; font-size: 19px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  .timeline { list-style: none; padding: 0; margin: 0; position: relative; }
+  .timeline::before { content: ""; position: absolute; left: 88px; top: 6px; bottom: 6px; width: 1px; background: var(--line); }
+  .timeline li { display: grid; grid-template-columns: 72px 1fr; gap: 34px; padding: 12px 0; position: relative; }
+  .timeline li::before {
+    content: ""; position: absolute; left: 84px; top: 22px; width: 9px; height: 9px;
+    border-radius: 50%; background: var(--accent);
+  }
+  .timeline .year { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; padding-top: 2px; }
+  .timeline h3 { margin: 0; font-size: 17px; }
+  .timeline p { margin: 2px 0 0; color: var(--muted); font-size: 15px; }
+
+  .poems { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .poem { border-left: 2px solid var(--accent); padding: 4px 0 4px 18px; }
+  .poem .line { font-size: 20px; letter-spacing: 2px; }
+  .poem .src { color: var(--muted); font-size: 14px; margin-top: 6px; }
+
+  /* 环形山 */
+  .crater-diagram { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; margin-bottom: 16px; }
+  .crater-diagram svg { width: 100%; height: auto; display: block; }
+  .crater-diagram figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
+  .diagram-label { fill: var(--text); font-size: 18px; }
+  .diagram-leader { stroke: var(--muted); stroke-width: 1; }
+  .famous { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 16px 0 40px; }
+  .famous .card .size { color: var(--accent); font-weight: 700; font-size: 14px; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+  h3.sub-title { font-size: 22px; margin: 40px 0 6px; }
+  .impact-box { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
+  #impactCanvas { width: 100%; height: auto; display: block; border-radius: 12px; cursor: crosshair; touch-action: manipulation; }
+  .impact-ctrl { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 14px; color: var(--muted); font-size: 14px; }
+  .impact-ctrl label { display: flex; align-items: center; gap: 8px; }
+  .impact-ctrl input[type=range] { width: 140px; }
+  #impactCount { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+  footer { padding: 40px 0 60px; color: var(--muted); font-size: 13px; text-align: center; border-top: 1px solid var(--line); }
+
+  @media (max-width: 720px) {
+    .phase-box { grid-template-columns: 1fr; padding: 22px; gap: 20px; }
+    #phaseCanvas { width: 200px; height: 200px; }
+    section { padding: 56px 0; }
+    .timeline::before { left: 60px; }
+    .timeline li { grid-template-columns: 48px 1fr; gap: 26px; }
+    .timeline li::before { left: 56px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+
+<nav>
+  <div class="wrap">
+    <span class="logo">🌕 月球</span>
+    <a href="#facts">数据</a>
+    <a href="#phases">月相</a>
+    <a href="#science">科学</a>
+    <a href="#craters">环形山</a>
+    <a href="#explore">探索</a>
+    <a href="#culture">文化</a>
+    <button id="themeBtn" aria-label="切换浅色 / 深色">☀️ 浅色</button>
+  </div>
+</nav>
+
+<header class="hero">
+  <div>
+    <div class="big-moon" role="img" aria-label="月球插图"></div>
+    <h1>月 球</h1>
+    <p class="sub">地球唯一的天然卫星，距离我们约 38 万公里</p>
+  </div>
+</header>
+
+<main>
+  <section id="facts">
+    <div class="wrap">
+      <h2>基本数据</h2>
+      <p class="lead">月球是太阳系第五大卫星。和它绕转的行星相比，月球的体积大得少见。</p>
+      <div class="stats">
+        <div class="stat"><div class="num">384,400 km</div><div class="label">与地球的平均距离</div><div class="note">光从月球到地球约 1.3 秒</div></div>
+        <div class="stat"><div class="num">3,474 km</div><div class="label">直径</div><div class="note">约为地球的 27%</div></div>
+        <div class="stat"><div class="num">1/6</div><div class="label">表面重力（相对地球）</div><div class="note">1.62 m/s²，在月球上能跳得更高</div></div>
+        <div class="stat"><div class="num">27.3 天</div><div class="label">绕地球公转一周</div><div class="note">月相循环一次约 29.5 天</div></div>
+        <div class="stat"><div class="num" style="font-size:26px;white-space:nowrap">127 / −173°C</div><div class="label">赤道白天 / 夜间温度</div><div class="note">没有大气保温，温差极大</div></div>
+        <div class="stat"><div class="num">45 亿年</div><div class="label">年龄</div><div class="note">几乎和地球一样古老</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="phases">
+    <div class="wrap">
+      <h2>月相模拟</h2>
+      <p class="lead">月亮自己不发光，我们看到的是被太阳照亮的那一部分。拖动滑块，看看一个月里月亮的形状怎样变化（北半球视角）。</p>
+      <div class="phase-box">
+        <canvas id="phaseCanvas" width="520" height="520" aria-label="月相图"></canvas>
+        <div>
+          <p class="phase-name" id="phaseName">满月</p>
+          <p class="phase-info" id="phaseInfo">第 14.8 天 · 照亮 100%</p>
+          <input type="range" id="phaseSlider" min="0" max="29.53" step="0.01" value="14.77" aria-label="月龄">
+          <div class="ticks"><span>新月</span><span>上弦</span><span>满月</span><span>下弦</span><span>新月</span></div>
+          <div class="phase-btns">
+            <button id="todayBtn">今天的月相</button>
+            <button id="playBtn">▶ 播放一个月</button>
+          </div>
+          <p class="phase-desc" id="phaseDesc"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="science">
+    <div class="wrap">
+      <h2>月球的科学</h2>
+      <p class="lead">几个关于月球的知识点。</p>
+      <div class="cards">
+        <div class="card"><h3>大碰撞诞生</h3><p>主流理论认为，约 45 亿年前，一颗火星大小的天体撞上了年轻的地球，飞溅出的物质聚集起来形成了月球。</p></div>
+        <div class="card"><h3>永远只看到一面</h3><p>月球自转一周的时间正好等于公转一周，这叫“潮汐锁定”。所以从地球上永远只能看到月球的同一面。</p></div>
+        <div class="card"><h3>潮汐的推手</h3><p>月球的引力拉动地球上的海水，形成每天两次的涨潮和落潮。</p></div>
+        <div class="card"><h3>正在慢慢远离</h3><p>月球每年远离地球约 3.8 厘米，和指甲生长的速度差不多。</p></div>
+        <div class="card"><h3>月海不是海</h3><p>月面上暗色的区域叫“月海”，其实是远古火山喷发后凝固的玄武岩平原，里面一滴水也没有。</p></div>
+        <div class="card"><h3>脚印能留很久</h3><p>月球没有风，也没有雨。宇航员留下的脚印，可能会保存几百万年。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="craters">
+    <div class="wrap">
+      <h2>环形山</h2>
+      <p class="lead">月面上布满大大小小的坑，叫“环形山”，也叫撞击坑。它们是小行星和彗星撞击留下的。月球没有大气，也没有风雨侵蚀，几十亿年前的坑到今天还保存着。直径超过 1 公里的环形山大约有 130 万个。</p>
+
+      <figure class="crater-diagram" style="margin:0 0 16px">
+        <svg viewBox="0 0 800 270" role="img" aria-label="复杂撞击坑剖面示意图，标出了溅射物、坑缘、阶梯状坑壁、中央峰和坑底">
+          <path d="M0,125 L120,118 Q170,100 185,88 L200,100 L215,108 L225,130 L240,138 L255,165 L275,190 L355,190 Q380,190 390,160 L400,140 L410,160 Q420,190 445,190 L525,190 L545,165 L560,138 L575,130 L585,108 L600,100 L615,88 Q630,100 680,118 L800,125 L800,270 L0,270 Z" fill="var(--ground)"/>
+          <path d="M20,124 L120,118 Q170,100 185,88 M615,88 Q630,100 680,118 L780,124" fill="none" stroke="var(--ground-top)" stroke-width="7" stroke-linecap="round"/>
+          <g class="diagram-leader">
+            <line x1="80" y1="118" x2="80" y2="62"/>
+            <line x1="185" y1="86" x2="185" y2="36"/>
+            <line x1="400" y1="138" x2="400" y2="76"/>
+            <line x1="480" y1="188" x2="480" y2="128"/>
+            <line x1="570" y1="134" x2="660" y2="58"/>
+          </g>
+          <g class="diagram-label" text-anchor="middle">
+            <text x="80" y="54">溅射物</text>
+            <text x="185" y="28">坑缘</text>
+            <text x="400" y="68">中央峰</text>
+            <text x="480" y="120">坑底</text>
+            <text x="690" y="50">阶梯状坑壁</text>
+          </g>
+        </svg>
+        <figcaption>大型撞击坑的剖面示意图（未按比例）。直径小于约 15 公里的坑通常是简单的碗形；更大的坑在撞击后会回弹，形成中央峰，坑壁塌落成一层层台阶。</figcaption>
+      </figure>
+
+      <div class="cards">
+        <div class="card"><h3>撞击的瞬间</h3><p>撞击物速度可达每秒几十公里，撞上月面时会瞬间汽化并引发爆炸。所以无论从哪个角度撞来，坑几乎都是圆的。</p></div>
+        <div class="card"><h3>辐射纹</h3><p>一些年轻环形山周围有向外放射的明亮条纹，是被抛出的碎石。满月时用肉眼就能看到第谷环形山的辐射纹。</p></div>
+        <div class="card"><h3>坑里可能有冰</h3><p>月球两极附近有些坑的底部永远照不到太阳，温度极低，可能储存着水冰。这对未来建立月球基地很重要。</p></div>
+      </div>
+
+      <h3 class="sub-title">著名的环形山</h3>
+      <div class="famous">
+        <div class="card"><div class="size">直径约 2,500 km</div><h3>南极-艾特肯盆地</h3><p>位于月球背面，是太阳系已知最大、最古老的撞击结构之一。</p></div>
+        <div class="card"><div class="size">直径约 85 km</div><h3>第谷</h3><p>年龄约 1 亿年，在月球上算很年轻，辐射纹可以延伸上千公里。</p></div>
+        <div class="card"><div class="size">直径约 93 km</div><h3>哥白尼</h3><p>中央有多座山峰，用小望远镜就能看清，被称为“月球环形山之王”。</p></div>
+        <div class="card"><div class="size">直径约 180 km</div><h3>冯·卡门</h3><p>嫦娥四号的着陆地，在南极-艾特肯盆地里。着陆点被命名为“天河基地”。</p></div>
+      </div>
+      <p class="lead" style="margin-top:-16px">月球上也有以中国古代科学家命名的环形山，比如张衡、祖冲之、郭守敬、石申和万户。</p>
+
+      <h3 class="sub-title">撞击模拟</h3>
+      <p class="lead" style="margin-bottom:16px">点击下面的月面，自己制造一个撞击坑。</p>
+      <div class="impact-box">
+        <canvas id="impactCanvas" width="1000" height="380" aria-label="撞击模拟区域，点击制造撞击坑"></canvas>
+        <div class="impact-ctrl">
+          <label>撞击物大小 <input type="range" id="impactSize" min="8" max="70" value="28"></label>
+          <button id="impactClear">重置月面</button>
+          <span id="impactCount">已制造 0 个撞击坑</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="explore">
+    <div class="wrap">
+      <h2>人类探月</h2>
+      <p class="lead">从第一张月球背面照片到采样返回，几个里程碑。</p>
+      <ol class="timeline">
+        <li><span class="year">1959</span><div><h3>月球 3 号</h3><p>苏联探测器首次拍到月球背面的照片。</p></div></li>
+        <li><span class="year">1969</span><div><h3>阿波罗 11 号</h3><p>7 月 20 日，阿姆斯特朗和奥尔德林成为最早登上月球的人。</p></div></li>
+        <li><span class="year">1972</span><div><h3>阿波罗 17 号</h3><p>迄今最后一次载人登月。1969 到 1972 年间共有 12 人在月面行走。</p></div></li>
+        <li><span class="year">2007</span><div><h3>嫦娥一号</h3><p>中国第一颗绕月探测器发射，开启中国探月工程。</p></div></li>
+        <li><span class="year">2019</span><div><h3>嫦娥四号</h3><p>人类探测器首次在月球背面软着陆，玉兔二号月球车开始巡视。</p></div></li>
+        <li><span class="year">2020</span><div><h3>嫦娥五号</h3><p>带回约 1.7 公斤月壤样本，这是 40 多年来人类首次从月球采样返回。</p></div></li>
+        <li><span class="year">2024</span><div><h3>嫦娥六号</h3><p>首次从月球背面采样，并把样品带回地球。</p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="culture">
+    <div class="wrap">
+      <h2>月亮与中国文化</h2>
+      <p class="lead">嫦娥奔月、玉兔捣药、中秋赏月，月亮在中国诗词里常和思乡、团圆联系在一起。</p>
+      <div class="poems">
+        <div class="poem"><div class="line">举头望明月，低头思故乡。</div><div class="src">李白《静夜思》</div></div>
+        <div class="poem"><div class="line">但愿人长久，千里共婵娟。</div><div class="src">苏轼《水调歌头》</div></div>
+        <div class="poem"><div class="line">海上生明月，天涯共此时。</div><div class="src">张九龄《望月怀远》</div></div>
+        <div class="poem"><div class="line">露从今夜白，月是故乡明。</div><div class="src">杜甫《月夜忆舍弟》</div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>moonspace · 一个介绍月球的网页</footer>
+
+<script>
+// ---------- 星空背景 ----------
+(function () {
+  const c = document.getElementById('stars');
+  const ctx = c.getContext('2d');
+  let stars = [];
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    c.width = innerWidth * dpr; c.height = innerHeight * dpr;
+    c.style.width = innerWidth + 'px'; c.style.height = innerHeight + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.round(innerWidth * innerHeight / 5000);
+    stars = Array.from({ length: n }, () => ({
+      x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+      r: Math.random() * 1.2 + 0.2, a: Math.random() * 0.7 + 0.2, t: Math.random() * Math.PI * 2
+    }));
+  }
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function draw(time) {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (const s of stars) {
+      const tw = still ? 1 : 0.6 + 0.4 * Math.sin(time / 900 + s.t);
+      ctx.globalAlpha = s.a * tw;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (!still) requestAnimationFrame(draw);
+  }
+  addEventListener('resize', () => { resize(); if (still) draw(0); });
+  resize(); requestAnimationFrame(draw);
+})();
+
+// ---------- 月相模拟 ----------
+const SYNODIC = 29.530588853;
+const canvas = document.getElementById('phaseCanvas');
+const pctx = canvas.getContext('2d');
+const slider = document.getElementById('phaseSlider');
+const nameEl = document.getElementById('phaseName');
+const infoEl = document.getElementById('phaseInfo');
+const descEl = document.getElementById('phaseDesc');
+
+const PHASES = [
+  { max: 1.0,  name: '新月',   desc: '月球位于地球和太阳之间，被照亮的一面背对我们，几乎看不见。农历初一。' },
+  { max: 6.4,  name: '蛾眉月', desc: '傍晚出现在西边天空的一弯细月，亮的部分在右侧。' },
+  { max: 8.4,  name: '上弦月', desc: '右半边亮，形状像半个圆。约在农历初七、初八，上半夜可见。' },
+  { max: 13.8, name: '盈凸月', desc: '亮的部分超过一半，并且一天天变大。' },
+  { max: 15.8, name: '满月',   desc: '地球位于太阳和月球之间，整个圆面都被照亮，整夜可见。农历十五前后。' },
+  { max: 21.1, name: '亏凸月', desc: '满月之后，亮面从右侧开始变小。' },
+  { max: 23.1, name: '下弦月', desc: '左半边亮，后半夜升起，清晨挂在南边天空。约在农历二十二、二十三。' },
+  { max: 28.5, name: '残月',   desc: '黎明前出现在东方的一弯细月，亮的部分在左侧。' },
+  { max: 99,   name: '新月',   desc: '又回到新月，一个循环结束，大约用时 29.5 天。' }
+];
+
+function drawPhase(age) {
+  const W = canvas.width, cx = W / 2, cy = W / 2, r = W * 0.42;
+  const p = age / SYNODIC;              // 0 新月, 0.5 满月
+  const k = Math.cos(2 * Math.PI * p);  // 明暗界线椭圆的横向半径比例
+  const rx = r * Math.abs(k);
+  const waxing = p < 0.5;
+
+  pctx.clearRect(0, 0, W, W);
+  // 暗面
+  pctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--dark-side').trim() || '#1a1d27';
+  pctx.beginPath(); pctx.arc(cx, cy, r, 0, Math.PI * 2); pctx.fill();
+
+  // 亮面路径
+  pctx.save();
+  pctx.beginPath();
+  if (waxing) {
+    pctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, false);          // 右半圆
+    if (k > 0) pctx.ellipse(cx, cy, rx, r, 0, Math.PI / 2, -Math.PI / 2, true);  // 月牙：界线向右鼓
+    else       pctx.ellipse(cx, cy, rx, r, 0, Math.PI / 2, 3 * Math.PI / 2, false); // 凸月：界线向左鼓
+  } else {
+    pctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, true);           // 左半圆
+    if (k > 0) pctx.ellipse(cx, cy, rx, r, 0, Math.PI / 2, 3 * Math.PI / 2, false);
+    else       pctx.ellipse(cx, cy, rx, r, 0, Math.PI / 2, -Math.PI / 2, true);
+  }
+  pctx.closePath();
+  const g = pctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
+  g.addColorStop(0, '#fbf8ee'); g.addColorStop(0.6, '#e6e0cd'); g.addColorStop(1, '#b3ad9a');
+  pctx.fillStyle = g;
+  pctx.fill();
+  // 在亮面里画月海
+  pctx.clip();
+  pctx.fillStyle = 'rgba(80, 76, 66, 0.22)';
+  [[-0.35, -0.25, 0.22], [0.15, -0.38, 0.2], [-0.05, 0.12, 0.26], [0.42, 0.18, 0.13], [-0.5, 0.35, 0.1]]
+    .forEach(([x, y, s]) => { pctx.beginPath(); pctx.arc(cx + x * r, cy + y * r, s * r, 0, Math.PI * 2); pctx.fill(); });
+  pctx.restore();
+
+  // 文字信息
+  const lit = Math.round((1 - k) / 2 * 100);
+  const ph = PHASES.find(x => age < x.max);
+  nameEl.textContent = ph.name;
+  infoEl.textContent = `月龄第 ${age.toFixed(1)} 天 · 照亮 ${lit}%`;
+  descEl.textContent = ph.desc;
+}
+
+function todayAge() {
+  const ref = Date.UTC(2000, 0, 6, 18, 14); // 已知的一次新月
+  const days = (Date.now() - ref) / 86400000;
+  return ((days % SYNODIC) + SYNODIC) % SYNODIC;
+}
+
+slider.addEventListener('input', () => { stopPlay(); drawPhase(+slider.value); });
+document.getElementById('todayBtn').addEventListener('click', () => {
+  stopPlay();
+  const a = todayAge(); slider.value = a; drawPhase(a);
+  infoEl.textContent += '（今天）';
+});
+
+let playing = null;
+const playBtn = document.getElementById('playBtn');
+function stopPlay() { if (playing) { cancelAnimationFrame(playing); playing = null; playBtn.textContent = '▶ 播放一个月'; } }
+playBtn.addEventListener('click', () => {
+  if (playing) return stopPlay();
+  playBtn.textContent = '⏸ 暂停';
+  let last = performance.now();
+  const step = now => {
+    let a = +slider.value + (now - last) / 1000 * 3; // 每秒 3 天
+    last = now;
+    if (a > SYNODIC) a -= SYNODIC;
+    slider.value = a; drawPhase(a);
+    playing = requestAnimationFrame(step);
+  };
+  playing = requestAnimationFrame(step);
+});
+
+// 打开页面时显示今天的月相
+(() => { const a = todayAge(); slider.value = a; drawPhase(a); infoEl.textContent += '（今天）'; })();
+
+// ---------- 浅色 / 深色切换 ----------
+(function () {
+  const root = document.documentElement;
+  const btn = document.getElementById('themeBtn');
+  const sysLight = matchMedia('(prefers-color-scheme: light)');
+  const current = () => root.dataset.theme || (sysLight.matches ? 'light' : 'dark');
+  function render() {
+    // 按钮显示的是“点了之后会切换到”的主题
+    btn.textContent = current() === 'dark' ? '☀️ 浅色' : '🌙 深色';
+    const info = infoEl.textContent;
+    drawPhase(+slider.value);
+    infoEl.textContent = info;
+  }
+  btn.addEventListener('click', () => {
+    const next = current() === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    try { localStorage.setItem('moon-theme', next); } catch (e) {}
+    render();
+  });
+  sysLight.addEventListener('change', () => { if (!root.dataset.theme) render(); });
+  render();
+})();
+
+// ---------- 撞击模拟 ----------
+(function () {
+  const cv = document.getElementById('impactCanvas');
+  const ctx = cv.getContext('2d');
+  const sizeEl = document.getElementById('impactSize');
+  const countEl = document.getElementById('impactCount');
+  const W = cv.width, H = cv.height;
+  let count = 0;
+
+  // 可重复的伪随机数，让初始月面每次都一样
+  function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+
+  function drawCrater(x, y, R, rays, rand) {
+    rand = rand || Math.random;
+    // 溅射物：坑外一圈亮一点的区域
+    let g = ctx.createRadialGradient(x, y, R * 0.9, x, y, R * 2.3);
+    g.addColorStop(0, 'rgba(235,230,215,0.30)');
+    g.addColorStop(1, 'rgba(235,230,215,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, R * 2.3, 0, Math.PI * 2); ctx.fill();
+    // 辐射纹
+    if (rays) {
+      ctx.strokeStyle = 'rgba(245,240,228,0.22)';
+      const n = 9 + Math.floor(rand() * 7);
+      for (let i = 0; i < n; i++) {
+        const a = rand() * Math.PI * 2, len = R * (2 + rand() * 4);
+        ctx.lineWidth = 1 + rand() * R * 0.08;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * R, y + Math.sin(a) * R);
+        ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+        ctx.stroke();
+      }
+    }
+    // 坑内：光从左上方照来，左上坑壁在阴影里，右下坑壁被照亮
+    g = ctx.createLinearGradient(x - R, y - R, x + R, y + R);
+    g.addColorStop(0, 'rgba(30,28,24,0.75)');
+    g.addColorStop(0.55, 'rgba(110,106,96,0.35)');
+    g.addColorStop(1, 'rgba(240,235,220,0.45)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+    // 坑缘：外侧左上亮、右下暗
+    ctx.lineWidth = Math.max(1.5, R * 0.12);
+    ctx.strokeStyle = 'rgba(250,246,235,0.55)';
+    ctx.beginPath(); ctx.arc(x, y, R, Math.PI * 0.75, Math.PI * 1.75); ctx.stroke();
+    ctx.strokeStyle = 'rgba(20,18,15,0.35)';
+    ctx.beginPath(); ctx.arc(x, y, R, Math.PI * 1.75, Math.PI * 2.75); ctx.stroke();
+    // 大坑有中央峰
+    if (R > 34) {
+      const r = R * 0.16;
+      g = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+      g.addColorStop(0, 'rgba(245,240,225,0.8)');
+      g.addColorStop(1, 'rgba(30,28,24,0.7)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function reset() {
+    active = null;
+    const rand = rng(42);
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#a7a297'); g.addColorStop(1, '#8b867b');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // 细小颗粒
+    for (let i = 0; i < 2500; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)';
+      ctx.fillRect(rand() * W, rand() * H, 2, 2);
+    }
+    // 一片暗色“月海”
+    ctx.fillStyle = 'rgba(60,58,52,0.18)';
+    ctx.beginPath(); ctx.ellipse(W * 0.7, H * 0.6, 260, 140, -0.3, 0, Math.PI * 2); ctx.fill();
+    // 预先放一些老坑
+    for (let i = 0; i < 40; i++) drawCrater(rand() * W, rand() * H, 3 + Math.pow(rand(), 3) * 40, false, rand);
+    count = 0; countEl.textContent = '已制造 0 个撞击坑';
+  }
+
+  let active = null; // 正在播放动画的那次撞击
+
+  function finish(a) {
+    ctx.putImageData(a.before, 0, 0);
+    drawCrater(a.x, a.y, a.R, true, rng(a.seed));
+    countEl.textContent = `已制造 ${++count} 个撞击坑`;
+  }
+
+  function impact(x, y) {
+    // 上一个动画还没播完：立刻把它画完，再开始新的
+    if (active) { finish(active); active = null; }
+    const R = +sizeEl.value * (0.85 + Math.random() * 0.3);
+    const before = ctx.getImageData(0, 0, W, H);
+    const seed = Math.floor(Math.random() * 1e9) + 1;
+    const me = active = { x, y, R, seed, before };
+    const start = performance.now(), dur = 450;
+    // 保险：如果浏览器暂停了动画帧（比如标签页在后台），到时间也直接画完
+    setTimeout(() => { if (active === me) { finish(me); active = null; } }, dur + 300);
+    (function frame(now) {
+      if (active !== me) return; // 已被新的撞击接管
+      const t = Math.min(1, (now - start) / dur);
+      const e = 1 - Math.pow(1 - t, 3);
+      ctx.putImageData(before, 0, 0);
+      drawCrater(x, y, R * Math.max(e, 0.05), t === 1, rng(seed));
+      // 闪光
+      if (t < 1) {
+        const f = ctx.createRadialGradient(x, y, 0, x, y, R * 2.5 * e + 1);
+        f.addColorStop(0, `rgba(255,245,210,${0.9 * (1 - t)})`);
+        f.addColorStop(1, 'rgba(255,245,210,0)');
+        ctx.fillStyle = f;
+        ctx.beginPath(); ctx.arc(x, y, R * 2.5 * e + 1, 0, Math.PI * 2); ctx.fill();
+        requestAnimationFrame(frame);
+      } else {
+        active = null;
+        countEl.textContent = `已制造 ${++count} 个撞击坑`;
+      }
+    })(start);
+  }
+
+  cv.addEventListener('click', ev => {
+    const b = cv.getBoundingClientRect();
+    impact((ev.clientX - b.left) * W / b.width, (ev.clientY - b.top) * H / b.height);
+  });
+  document.getElementById('impactClear').addEventListener('click', reset);
+  reset();
+})();
+</script>
+</body>
+</html>
