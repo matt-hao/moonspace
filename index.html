@@ -5,8 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>月球</title>
 <script>
-  // 尽早应用上次选择的主题，避免页面先闪一下另一种颜色
-  try { const t = localStorage.getItem('moon-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  // 尽早确定主题和语言，避免页面先闪一下另一种颜色或排版方向
+  (function () {
+    var root = document.documentElement;
+    try { var th = localStorage.getItem('moon-theme'); if (th === 'light' || th === 'dark') root.dataset.theme = th; } catch (e) {}
+    var L = ['zh', 'en', 'ar'], l = null;
+    try { var q = new URLSearchParams(location.search).get('lang'); if (L.indexOf(q) >= 0) l = q; } catch (e) {}
+    if (!l) { try { var s = localStorage.getItem('moon-lang'); if (L.indexOf(s) >= 0) l = s; } catch (e) {} }
+    if (!l) {
+      var n = navigator.languages || [navigator.language || ''];
+      for (var i = 0; i < n.length && !l; i++) { var p = String(n[i]).toLowerCase().slice(0, 2); if (L.indexOf(p) >= 0) l = p; }
+    }
+    l = l || 'zh';
+    root.dataset.lang = l;
+    root.lang = l === 'zh' ? 'zh-CN' : l;
+    root.dir = l === 'ar' ? 'rtl' : 'ltr';
+  })();
 </script>
 <style>
   :root {
@@ -68,8 +82,14 @@
     font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
     line-height: 1.75;
   }
+  /* 各语言的字体 */
+  [data-lang="en"] body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+  [data-lang="ar"] body { font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", "Geeza Pro", sans-serif; line-height: 1.9; }
+  .zh-text { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; }
+
   #stars { position: fixed; inset: 0; z-index: -1; opacity: var(--star-opacity); transition: opacity .4s; }
   .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  a { color: var(--accent); }
 
   nav {
     position: sticky; top: 0; z-index: 10;
@@ -77,11 +97,17 @@
     background: var(--nav-bg);
     border-bottom: 1px solid var(--line);
   }
-  nav .wrap { display: flex; gap: 22px; align-items: center; height: 56px; overflow-x: auto; }
-  nav .logo { font-weight: 700; letter-spacing: 2px; margin-right: auto; white-space: nowrap; }
+  nav .wrap { display: flex; gap: 18px; align-items: center; height: 56px; overflow-x: auto; }
+  nav .logo { font-weight: 700; margin-inline-end: auto; white-space: nowrap; }
+  [data-lang="zh"] nav .logo { letter-spacing: 2px; }
   nav a { color: var(--muted); text-decoration: none; font-size: 15px; white-space: nowrap; }
   nav a:hover { color: var(--text); }
   #themeBtn { padding: 5px 12px; font-size: 13px; white-space: nowrap; flex-shrink: 0; }
+  #langSel {
+    flex-shrink: 0; font: inherit; font-size: 13px; color: var(--text); background: transparent;
+    border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; cursor: pointer;
+  }
+  #langSel option { color: #1d1f27; background: #fff; }
 
   header.hero {
     min-height: 88vh;
@@ -102,16 +128,20 @@
   }
   @keyframes float { 50% { transform: translateY(-10px); } }
   @media (prefers-reduced-motion: reduce) { .big-moon { animation: none; } }
-  h1 { font-size: clamp(40px, 8vw, 72px); margin: 0; letter-spacing: 8px; font-weight: 700; }
+  h1 { font-size: clamp(40px, 8vw, 72px); margin: 0; font-weight: 700; }
+  [data-lang="zh"] h1 { letter-spacing: 8px; }
+  [data-lang="en"] h1 { letter-spacing: 3px; }
   .sub { color: var(--muted); font-size: 18px; margin-top: 8px; }
 
   section { padding: 80px 0; border-top: 1px solid var(--line); }
   h2 { font-size: 30px; margin: 0 0 8px; }
-  .lead { color: var(--muted); margin: 0 0 36px; max-width: 640px; }
+  .lead { color: var(--muted); margin: 0 0 36px; max-width: 680px; }
+  h3.sub-title { font-size: 22px; margin: 40px 0 6px; }
 
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
   .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
-  .stat .num { font-size: 30px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .stat .num { font-size: 30px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1.4; }
+  .stat .num.nowrap { font-size: 26px; white-space: nowrap; }
   .stat .label { font-size: 15px; color: var(--text); }
   .stat .note { font-size: 13px; color: var(--muted); margin-top: 6px; }
 
@@ -138,114 +168,154 @@
   .card p { margin: 0; color: var(--muted); font-size: 15px; }
 
   .timeline { list-style: none; padding: 0; margin: 0; position: relative; }
-  .timeline::before { content: ""; position: absolute; left: 88px; top: 6px; bottom: 6px; width: 1px; background: var(--line); }
+  .timeline::before { content: ""; position: absolute; inset-inline-start: 88px; top: 6px; bottom: 6px; width: 1px; background: var(--line); }
   .timeline li { display: grid; grid-template-columns: 72px 1fr; gap: 34px; padding: 12px 0; position: relative; }
   .timeline li::before {
-    content: ""; position: absolute; left: 84px; top: 22px; width: 9px; height: 9px;
+    content: ""; position: absolute; inset-inline-start: 84px; top: 22px; width: 9px; height: 9px;
     border-radius: 50%; background: var(--accent);
   }
   .timeline .year { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; padding-top: 2px; }
   .timeline h3 { margin: 0; font-size: 17px; }
   .timeline p { margin: 2px 0 0; color: var(--muted); font-size: 15px; }
 
-  .poems { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-  .poem { border-left: 2px solid var(--accent); padding: 4px 0 4px 18px; }
-  .poem .line { font-size: 20px; letter-spacing: 2px; }
-  .poem .src { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  /* 月球的形成 */
+  .form-box { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
+  #formCanvas { width: 100%; height: auto; display: block; border-radius: 12px; background: #05070d; }
+  .form-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .form-legend span::before {
+    content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-inline-end: 6px; vertical-align: -1px; background: var(--c);
+  }
+  .form-ctrl { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+  .form-ctrl input { flex: 1; }
+  .form-steps { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .form-steps button { width: 34px; height: 34px; padding: 0; font-variant-numeric: tabular-nums; }
+  .form-steps button[aria-current="step"] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  .form-caption { margin-top: 14px; min-height: 120px; }
+  .form-caption .step { color: var(--muted); font-size: 13px; }
+  .form-caption h3 { margin: 2px 0 6px; font-size: 22px; }
+  .form-caption p { margin: 0; max-width: 760px; }
 
   /* 环形山 */
-  .crater-diagram { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; margin-bottom: 16px; }
-  .crater-diagram svg { width: 100%; height: auto; display: block; }
+  .crater-diagram { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; margin: 0 0 16px; }
+  .crater-diagram svg { width: 100%; height: auto; display: block; direction: ltr; }
   .crater-diagram figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
   .diagram-label { fill: var(--text); font-size: 18px; }
   .diagram-leader { stroke: var(--muted); stroke-width: 1; }
   .famous { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 16px 0 40px; }
   .famous .card .size { color: var(--accent); font-weight: 700; font-size: 14px; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
-  h3.sub-title { font-size: 22px; margin: 40px 0 6px; }
   .impact-box { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
   #impactCanvas { width: 100%; height: auto; display: block; border-radius: 12px; cursor: crosshair; touch-action: manipulation; }
   .impact-ctrl { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 14px; color: var(--muted); font-size: 14px; }
   .impact-ctrl label { display: flex; align-items: center; gap: 8px; }
   .impact-ctrl input[type=range] { width: 140px; }
-  #impactCount { margin-left: auto; font-variant-numeric: tabular-nums; }
+  #impactCount { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 
   /* 水和冰 */
   .water-calc { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
-  .water-calc .presets { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+  .water-calc .presets { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
   .water-calc button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
   .water-result { font-size: 18px; margin: 14px 0 4px; }
   .water-result b { color: var(--accent); font-size: 28px; font-variant-numeric: tabular-nums; }
   .water-sub { color: var(--muted); font-size: 14px; margin: 0; }
   .soil-bar { height: 14px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 16px; }
   .soil-bar > div { height: 100%; background: linear-gradient(90deg, #7fc4e8, #bfe3f5); width: 0; transition: width .25s; }
+  [dir="rtl"] .soil-bar > div { background: linear-gradient(270deg, #7fc4e8, #bfe3f5); }
+
+  /* 诗词 */
+  .poems { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .poem { border-inline-start: 2px solid var(--accent); padding: 4px 0; padding-inline-start: 18px; }
+  .poem .line { font-size: 20px; letter-spacing: 2px; }
+  .poem .trans { font-size: 15px; margin-top: 6px; }
+  [data-lang="zh"] .poem .trans { display: none; }
+  .poem .src { color: var(--muted); font-size: 14px; margin-top: 6px; }
 
   footer { padding: 40px 0 60px; color: var(--muted); font-size: 13px; text-align: center; border-top: 1px solid var(--line); }
 
   @media (max-width: 720px) {
+    /* 手机上把语言和主题按钮放到 logo 后面，免得被挤到导航栏外看不见 */
+    nav .logo { order: -3; margin-inline-end: 4px; }
+    #langSel { order: -2; }
+    #themeBtn { order: -1; }
     .phase-box { grid-template-columns: 1fr; padding: 22px; gap: 20px; }
     #phaseCanvas { width: 200px; height: 200px; }
     section { padding: 56px 0; }
-    .timeline::before { left: 60px; }
+    .timeline::before { inset-inline-start: 60px; }
     .timeline li { grid-template-columns: 48px 1fr; gap: 26px; }
-    .timeline li::before { left: 56px; }
+    .timeline li::before { inset-inline-start: 56px; }
   }
 </style>
 </head>
 <body>
 <canvas id="stars"></canvas>
 
+<!--
+  多语言说明：
+  页面里的中文是原文。带 data-i18n="键名" 的元素会在切换语言时
+  换成 i18n.js 里对应的英文或阿拉伯文。改中文直接改这里，
+  改英文 / 阿拉伯文去 i18n.js。
+-->
+
 <nav>
   <div class="wrap">
-    <span class="logo">🌕 月球</span>
-    <a href="#facts">数据</a>
-    <a href="#phases">月相</a>
-    <a href="#science">科学</a>
-    <a href="#craters">环形山</a>
-    <a href="#water">水冰</a>
-    <a href="#explore">探索</a>
-    <a href="#culture">文化</a>
-    <button id="themeBtn" aria-label="切换浅色 / 深色">☀️ 浅色</button>
+    <span class="logo" data-i18n="nav.logo">🌕 月球</span>
+    <a href="#facts" data-i18n="nav.facts">数据</a>
+    <a href="#phases" data-i18n="nav.phases">月相</a>
+    <a href="#science" data-i18n="nav.science">科学</a>
+    <a href="#formation" data-i18n="nav.formation">形成</a>
+    <a href="#craters" data-i18n="nav.craters">环形山</a>
+    <a href="#water" data-i18n="nav.water">水冰</a>
+    <a href="#explore" data-i18n="nav.explore">探索</a>
+    <a href="#culture" data-i18n="nav.culture">文化</a>
+    <button id="themeBtn" data-i18n-aria="theme.aria" aria-label="切换浅色 / 深色">☀️ 浅色</button>
+    <select id="langSel" data-i18n-aria="lang.aria" aria-label="语言">
+      <option value="zh">中文</option>
+      <option value="en">English</option>
+      <option value="ar">العربية</option>
+    </select>
   </div>
 </nav>
 
 <header class="hero">
   <div>
-    <div class="big-moon" role="img" aria-label="月球插图"></div>
-    <h1>月 球</h1>
-    <p class="sub">地球唯一的天然卫星，距离我们约 38 万公里</p>
+    <div class="big-moon" role="img" data-i18n-aria="hero.aria" aria-label="月球插图"></div>
+    <h1 data-i18n="hero.title">月 球</h1>
+    <p class="sub" data-i18n="hero.sub">地球唯一的天然卫星，距离我们约 38 万公里</p>
   </div>
 </header>
 
 <main>
+  <!-- ========== 基本数据 ========== -->
   <section id="facts">
     <div class="wrap">
-      <h2>基本数据</h2>
-      <p class="lead">月球是太阳系第五大卫星。和它绕转的行星相比，月球的体积大得少见。</p>
+      <h2 data-i18n="facts.h">基本数据</h2>
+      <p class="lead" data-i18n="facts.lead">月球是太阳系第五大卫星。和它绕转的行星相比，月球的体积大得少见。</p>
       <div class="stats">
-        <div class="stat"><div class="num">384,400 km</div><div class="label">与地球的平均距离</div><div class="note">光从月球到地球约 1.3 秒</div></div>
-        <div class="stat"><div class="num">3,474 km</div><div class="label">直径</div><div class="note">约为地球的 27%</div></div>
-        <div class="stat"><div class="num">1/6</div><div class="label">表面重力（相对地球）</div><div class="note">1.62 m/s²，在月球上能跳得更高</div></div>
-        <div class="stat"><div class="num">27.3 天</div><div class="label">绕地球公转一周</div><div class="note">月相循环一次约 29.5 天</div></div>
-        <div class="stat"><div class="num" style="font-size:26px;white-space:nowrap">127 / −173°C</div><div class="label">赤道白天 / 夜间温度</div><div class="note">没有大气保温，温差极大</div></div>
-        <div class="stat"><div class="num">45 亿年</div><div class="label">年龄</div><div class="note">几乎和地球一样古老</div></div>
+        <div class="stat"><div class="num" data-i18n="s1.num">384,400 km</div><div class="label" data-i18n="s1.label">与地球的平均距离</div><div class="note" data-i18n="s1.note">光从月球到地球约 1.3 秒</div></div>
+        <div class="stat"><div class="num" data-i18n="s2.num">3,474 km</div><div class="label" data-i18n="s2.label">直径</div><div class="note" data-i18n="s2.note">约为地球的 27%</div></div>
+        <div class="stat"><div class="num" data-i18n="s3.num">1/6</div><div class="label" data-i18n="s3.label">表面重力（相对地球）</div><div class="note" data-i18n="s3.note">1.62 m/s²，在月球上能跳得更高</div></div>
+        <div class="stat"><div class="num" data-i18n="s4.num">27.3 天</div><div class="label" data-i18n="s4.label">绕地球公转一周</div><div class="note" data-i18n="s4.note">月相循环一次约 29.5 天</div></div>
+        <div class="stat"><div class="num nowrap" data-i18n="s5.num">127 / −173°C</div><div class="label" data-i18n="s5.label">赤道白天 / 夜间温度</div><div class="note" data-i18n="s5.note">没有大气保温，温差极大</div></div>
+        <div class="stat"><div class="num" data-i18n="s6.num">45 亿年</div><div class="label" data-i18n="s6.label">年龄</div><div class="note" data-i18n="s6.note">几乎和地球一样古老</div></div>
       </div>
     </div>
   </section>
 
+  <!-- ========== 月相 ========== -->
   <section id="phases">
     <div class="wrap">
-      <h2>月相模拟</h2>
-      <p class="lead">月亮自己不发光，我们看到的是被太阳照亮的那一部分。拖动滑块，看看一个月里月亮的形状怎样变化（北半球视角）。</p>
+      <h2 data-i18n="phases.h">月相模拟</h2>
+      <p class="lead" data-i18n="phases.lead">月亮自己不发光，我们看到的是被太阳照亮的那一部分。拖动滑块，看看一个月里月亮的形状怎样变化（北半球视角）。</p>
       <div class="phase-box">
-        <canvas id="phaseCanvas" width="520" height="520" aria-label="月相图"></canvas>
+        <canvas id="phaseCanvas" width="520" height="520" role="img" data-i18n-aria="phase.canvasAria" aria-label="月相图"></canvas>
         <div>
-          <p class="phase-name" id="phaseName">满月</p>
-          <p class="phase-info" id="phaseInfo">第 14.8 天 · 照亮 100%</p>
-          <input type="range" id="phaseSlider" min="0" max="29.53" step="0.01" value="14.77" aria-label="月龄">
-          <div class="ticks"><span>新月</span><span>上弦</span><span>满月</span><span>下弦</span><span>新月</span></div>
+          <p class="phase-name" id="phaseName"></p>
+          <p class="phase-info" id="phaseInfo"></p>
+          <input type="range" id="phaseSlider" min="0" max="29.53" step="0.01" value="14.77" data-i18n-aria="phase.sliderAria" aria-label="月龄">
+          <div class="ticks"><span data-i18n="tick.new">新月</span><span data-i18n="tick.first">上弦</span><span data-i18n="tick.full">满月</span><span data-i18n="tick.last">下弦</span><span data-i18n="tick.new">新月</span></div>
           <div class="phase-btns">
-            <button id="todayBtn">今天的月相</button>
-            <button id="playBtn">▶ 播放一个月</button>
+            <button id="todayBtn" data-i18n="phase.todayBtn">今天的月相</button>
+            <button id="playBtn"></button>
           </div>
           <p class="phase-desc" id="phaseDesc"></p>
         </div>
@@ -253,28 +323,74 @@
     </div>
   </section>
 
+  <!-- ========== 科学 ========== -->
   <section id="science">
     <div class="wrap">
-      <h2>月球的科学</h2>
-      <p class="lead">几个关于月球的知识点。</p>
+      <h2 data-i18n="sci.h">月球的科学</h2>
+      <p class="lead" data-i18n="sci.lead">几个关于月球的知识点。</p>
       <div class="cards">
-        <div class="card"><h3>大碰撞诞生</h3><p>主流理论认为，约 45 亿年前，一颗火星大小的天体撞上了年轻的地球，飞溅出的物质聚集起来形成了月球。</p></div>
-        <div class="card"><h3>永远只看到一面</h3><p>月球自转一周的时间正好等于公转一周，这叫“潮汐锁定”。所以从地球上永远只能看到月球的同一面。</p></div>
-        <div class="card"><h3>潮汐的推手</h3><p>月球的引力拉动地球上的海水，形成每天两次的涨潮和落潮。</p></div>
-        <div class="card"><h3>正在慢慢远离</h3><p>月球每年远离地球约 3.8 厘米，和指甲生长的速度差不多。</p></div>
-        <div class="card"><h3>月海不是海</h3><p>月面上暗色的区域叫“月海”，其实是远古火山喷发后凝固的玄武岩平原，里面一滴水也没有。</p></div>
-        <div class="card"><h3>脚印能留很久</h3><p>月球没有风，也没有雨。宇航员留下的脚印，可能会保存几百万年。</p></div>
+        <div class="card"><h3 data-i18n="sci1.h">大碰撞诞生</h3><p data-i18n="sci1.p">主流理论认为，约 45 亿年前，一颗火星大小的天体撞上了年轻的地球，飞溅出的物质聚集起来形成了月球。<a href="#formation">下一节</a>会详细讲。</p></div>
+        <div class="card"><h3 data-i18n="sci2.h">永远只看到一面</h3><p data-i18n="sci2.p">月球自转一周的时间正好等于公转一周，这叫“潮汐锁定”。所以从地球上永远只能看到月球的同一面。</p></div>
+        <div class="card"><h3 data-i18n="sci3.h">潮汐的推手</h3><p data-i18n="sci3.p">月球的引力拉动地球上的海水，形成每天两次的涨潮和落潮。</p></div>
+        <div class="card"><h3 data-i18n="sci4.h">正在慢慢远离</h3><p data-i18n="sci4.p">月球每年远离地球约 3.8 厘米，和指甲生长的速度差不多。</p></div>
+        <div class="card"><h3 data-i18n="sci5.h">月海不是海</h3><p data-i18n="sci5.p">月面上暗色的区域叫“月海”，其实是远古火山喷发后凝固的玄武岩平原，里面一滴水也没有。</p></div>
+        <div class="card"><h3 data-i18n="sci6.h">脚印能留很久</h3><p data-i18n="sci6.p">月球没有风，也没有雨。宇航员留下的脚印，可能会保存几百万年。</p></div>
       </div>
     </div>
   </section>
 
+  <!-- ========== 月球的形成 ========== -->
+  <section id="formation">
+    <div class="wrap">
+      <h2 data-i18n="form.h">月球是怎么形成的</h2>
+      <p class="lead" data-i18n="form.lead">月球的起源曾经是个谜。科学家提出过好几种假说，目前最被认可的是“大碰撞假说”。拖动滑块或点“播放”，看看这个过程。</p>
+
+      <div class="form-box">
+        <canvas id="formCanvas" width="1000" height="440" role="img" data-i18n-aria="form.canvasAria" aria-label="大碰撞形成月球的动画"></canvas>
+        <div class="form-legend">
+          <span style="--c:#7a9cc6" data-i18n="form.lgEarth">地球</span>
+          <span style="--c:#a5968a" data-i18n="form.lgTheia">忒伊亚</span>
+          <span style="--c:#ffb070" data-i18n="form.lgDebris">碎片</span>
+          <span style="--c:#c8c3b8" data-i18n="form.lgMoon">月球</span>
+        </div>
+        <div class="form-ctrl">
+          <button id="formPlay"></button>
+          <input type="range" id="formSlider" min="0" max="1000" value="120" data-i18n-aria="form.sliderAria" aria-label="动画进度">
+        </div>
+        <div class="form-steps" id="formSteps"></div>
+        <div class="form-caption">
+          <div class="step" id="formStep"></div>
+          <h3 id="formTitle"></h3>
+          <p id="formText"></p>
+        </div>
+      </div>
+
+      <h3 class="sub-title" data-i18n="form.evH">有什么证据？</h3>
+      <div class="cards" style="margin-top:12px">
+        <div class="card"><h3 data-i18n="ev1.h">成分几乎一样</h3><p data-i18n="ev1.p">阿波罗带回的月岩和地球岩石的氧同位素比例几乎一模一样，说明它们来自相同的原料。</p></div>
+        <div class="card"><h3 data-i18n="ev2.h">铁核很小</h3><p data-i18n="ev2.p">地球的铁核约占总质量的三分之一，月球的铁核却只占百分之几。碰撞抛出的主要是外层岩石，所以月球缺铁。</p></div>
+        <div class="card"><h3 data-i18n="ev3.h">曾经的岩浆海</h3><p data-i18n="ev3.p">月球高地由浅色的斜长岩构成，说明月球刚形成时表面是一片熔岩海洋，这需要巨大的能量。</p></div>
+        <div class="card"><h3 data-i18n="ev4.h">缺少易挥发元素</h3><p data-i18n="ev4.p">月岩中钾、钠等容易挥发的元素比地球少，符合高温碰撞后被蒸发掉的推测。</p></div>
+      </div>
+
+      <h3 class="sub-title" data-i18n="form.altH">其他假说</h3>
+      <div class="cards" style="margin-top:12px">
+        <div class="card"><h3 data-i18n="alt1.h">分裂说</h3><p data-i18n="alt1.p">1879 年乔治·达尔文提出：早期地球转得飞快，甩出了一块变成月球。问题：地月系统的角动量远远不够。</p></div>
+        <div class="card"><h3 data-i18n="alt2.h">俘获说</h3><p data-i18n="alt2.p">月球在别处形成，路过时被地球引力抓住。问题：这需要非常巧合的条件，也解释不了月球成分为什么和地球这么像。</p></div>
+        <div class="card"><h3 data-i18n="alt3.h">同源说</h3><p data-i18n="alt3.p">地球和月球由同一团物质一起形成。问题：如果原料相同，就解释不了月球为什么缺铁。</p></div>
+        <div class="card"><h3 data-i18n="alt4.h">新的研究</h3><p data-i18n="alt4.p">大碰撞假说本身也在修正：有人认为碰撞后地球变成了一团叫“synestia”的甜甜圈状炽热蒸气，月球在其中凝结；也有人认为月球是多次较小碰撞的产物。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 环形山 ========== -->
   <section id="craters">
     <div class="wrap">
-      <h2>环形山</h2>
-      <p class="lead">月面上布满大大小小的坑，叫“环形山”，也叫撞击坑。它们是小行星和彗星撞击留下的。月球没有大气，也没有风雨侵蚀，几十亿年前的坑到今天还保存着。直径超过 1 公里的环形山大约有 130 万个。</p>
+      <h2 data-i18n="cr.h">环形山</h2>
+      <p class="lead" data-i18n="cr.lead">月面上布满大大小小的坑，叫“环形山”，也叫撞击坑。它们是小行星和彗星撞击留下的。月球没有大气，也没有风雨侵蚀，几十亿年前的坑到今天还保存着。直径超过 1 公里的环形山大约有 130 万个。</p>
 
-      <figure class="crater-diagram" style="margin:0 0 16px">
-        <svg viewBox="0 0 800 270" role="img" aria-label="复杂撞击坑剖面示意图，标出了溅射物、坑缘、阶梯状坑壁、中央峰和坑底">
+      <figure class="crater-diagram">
+        <svg viewBox="0 0 800 270" role="img" data-i18n-aria="cr.svgAria" aria-label="复杂撞击坑剖面示意图，标出了溅射物、坑缘、阶梯状坑壁、中央峰和坑底">
           <path d="M0,125 L120,118 Q170,100 185,88 L200,100 L215,108 L225,130 L240,138 L255,165 L275,190 L355,190 Q380,190 390,160 L400,140 L410,160 Q420,190 445,190 L525,190 L545,165 L560,138 L575,130 L585,108 L600,100 L615,88 Q630,100 680,118 L800,125 L800,270 L0,270 Z" fill="var(--ground)"/>
           <path d="M20,124 L120,118 Q170,100 185,88 M615,88 Q630,100 680,118 L780,124" fill="none" stroke="var(--ground-top)" stroke-width="7" stroke-linecap="round"/>
           <g class="diagram-leader">
@@ -285,51 +401,52 @@
             <line x1="570" y1="134" x2="660" y2="58"/>
           </g>
           <g class="diagram-label" text-anchor="middle">
-            <text x="80" y="54">溅射物</text>
-            <text x="185" y="28">坑缘</text>
-            <text x="400" y="68">中央峰</text>
-            <text x="480" y="120">坑底</text>
-            <text x="690" y="50">阶梯状坑壁</text>
+            <text x="80" y="54" data-i18n="cr.lb1">溅射物</text>
+            <text x="185" y="28" data-i18n="cr.lb2">坑缘</text>
+            <text x="400" y="68" data-i18n="cr.lb3">中央峰</text>
+            <text x="480" y="120" data-i18n="cr.lb4">坑底</text>
+            <text x="690" y="50" data-i18n="cr.lb5">阶梯状坑壁</text>
           </g>
         </svg>
-        <figcaption>大型撞击坑的剖面示意图（未按比例）。直径小于约 15 公里的坑通常是简单的碗形；更大的坑在撞击后会回弹，形成中央峰，坑壁塌落成一层层台阶。</figcaption>
+        <figcaption data-i18n="cr.caption">大型撞击坑的剖面示意图（未按比例）。直径小于约 15 公里的坑通常是简单的碗形；更大的坑在撞击后会回弹，形成中央峰，坑壁塌落成一层层台阶。</figcaption>
       </figure>
 
       <div class="cards">
-        <div class="card"><h3>撞击的瞬间</h3><p>撞击物速度可达每秒几十公里，撞上月面时会瞬间汽化并引发爆炸。所以无论从哪个角度撞来，坑几乎都是圆的。</p></div>
-        <div class="card"><h3>辐射纹</h3><p>一些年轻环形山周围有向外放射的明亮条纹，是被抛出的碎石。满月时用肉眼就能看到第谷环形山的辐射纹。</p></div>
-        <div class="card"><h3>坑里可能有冰</h3><p>月球两极附近有些坑的底部永远照不到太阳，温度极低，储存着水冰。这对未来建立月球基地很重要，<a href="#water" style="color:var(--accent)">下一节</a>会详细讲。</p></div>
+        <div class="card"><h3 data-i18n="cr1.h">撞击的瞬间</h3><p data-i18n="cr1.p">撞击物速度可达每秒几十公里，撞上月面时会瞬间汽化并引发爆炸。所以无论从哪个角度撞来，坑几乎都是圆的。</p></div>
+        <div class="card"><h3 data-i18n="cr2.h">辐射纹</h3><p data-i18n="cr2.p">一些年轻环形山周围有向外放射的明亮条纹，是被抛出的碎石。满月时用肉眼就能看到第谷环形山的辐射纹。</p></div>
+        <div class="card"><h3 data-i18n="cr3.h">坑里有冰</h3><p data-i18n="cr3.p">月球两极附近有些坑的底部永远照不到太阳，温度极低，储存着水冰。这对未来建立月球基地很重要，<a href="#water">下面</a>会详细讲。</p></div>
       </div>
 
-      <h3 class="sub-title">著名的环形山</h3>
+      <h3 class="sub-title" data-i18n="cr.famousH">著名的环形山</h3>
       <div class="famous">
-        <div class="card"><div class="size">直径约 2,500 km</div><h3>南极-艾特肯盆地</h3><p>位于月球背面，是太阳系已知最大、最古老的撞击结构之一。</p></div>
-        <div class="card"><div class="size">直径约 85 km</div><h3>第谷</h3><p>年龄约 1 亿年，在月球上算很年轻，辐射纹可以延伸上千公里。</p></div>
-        <div class="card"><div class="size">直径约 93 km</div><h3>哥白尼</h3><p>中央有多座山峰，用小望远镜就能看清，被称为“月球环形山之王”。</p></div>
-        <div class="card"><div class="size">直径约 180 km</div><h3>冯·卡门</h3><p>嫦娥四号的着陆地，在南极-艾特肯盆地里。着陆点被命名为“天河基地”。</p></div>
+        <div class="card"><div class="size" data-i18n="f1.size">直径约 2,500 km</div><h3 data-i18n="f1.h">南极-艾特肯盆地</h3><p data-i18n="f1.p">位于月球背面，是太阳系已知最大、最古老的撞击结构之一。</p></div>
+        <div class="card"><div class="size" data-i18n="f2.size">直径约 85 km</div><h3 data-i18n="f2.h">第谷</h3><p data-i18n="f2.p">年龄约 1 亿年，在月球上算很年轻，辐射纹可以延伸上千公里。</p></div>
+        <div class="card"><div class="size" data-i18n="f3.size">直径约 93 km</div><h3 data-i18n="f3.h">哥白尼</h3><p data-i18n="f3.p">中央有多座山峰，用小望远镜就能看清，被称为“月球环形山之王”。</p></div>
+        <div class="card"><div class="size" data-i18n="f4.size">直径约 180 km</div><h3 data-i18n="f4.h">冯·卡门</h3><p data-i18n="f4.p">嫦娥四号的着陆地，在南极-艾特肯盆地里。着陆点被命名为“天河基地”。</p></div>
       </div>
-      <p class="lead" style="margin-top:-16px">月球上也有以中国古代科学家命名的环形山，比如张衡、祖冲之、郭守敬、石申和万户。</p>
+      <p class="lead" style="margin-top:-16px" data-i18n="cr.names">月球上也有以中国古代科学家命名的环形山，比如张衡、祖冲之、郭守敬、石申和万户。</p>
 
-      <h3 class="sub-title">撞击模拟</h3>
-      <p class="lead" style="margin-bottom:16px">点击下面的月面，自己制造一个撞击坑。</p>
+      <h3 class="sub-title" data-i18n="cr.impactH">撞击模拟</h3>
+      <p class="lead" style="margin-bottom:16px" data-i18n="cr.impactLead">点击下面的月面，自己制造一个撞击坑。</p>
       <div class="impact-box">
-        <canvas id="impactCanvas" width="1000" height="380" aria-label="撞击模拟区域，点击制造撞击坑"></canvas>
+        <canvas id="impactCanvas" width="1000" height="380" role="img" data-i18n-aria="cr.canvasAria" aria-label="撞击模拟区域，点击制造撞击坑"></canvas>
         <div class="impact-ctrl">
-          <label>撞击物大小 <input type="range" id="impactSize" min="8" max="70" value="28"></label>
-          <button id="impactClear">重置月面</button>
-          <span id="impactCount">已制造 0 个撞击坑</span>
+          <label><span data-i18n="cr.size">撞击物大小</span> <input type="range" id="impactSize" min="8" max="70" value="28"></label>
+          <button id="impactClear" data-i18n="cr.reset">重置月面</button>
+          <span id="impactCount"></span>
         </div>
       </div>
     </div>
   </section>
 
+  <!-- ========== 水和冰 ========== -->
   <section id="water">
     <div class="wrap">
-      <h2>月球上的水和冰</h2>
-      <p class="lead">阿波罗带回月球样品之后的几十年里，科学家都以为月球是完全干燥的。现在我们知道月球上有水：大部分以冰的形式藏在两极永远照不到阳光的坑底，也有极少量分散在月壤和岩石里。</p>
+      <h2 data-i18n="w.h">月球上的水和冰</h2>
+      <p class="lead" data-i18n="w.lead">阿波罗带回月球样品之后的几十年里，科学家都以为月球是完全干燥的。现在我们知道月球上有水：大部分以冰的形式藏在两极永远照不到阳光的坑底，也有极少量分散在月壤和岩石里。</p>
 
-      <figure class="crater-diagram" style="margin:0 0 16px">
-        <svg viewBox="0 55 800 245" role="img" aria-label="月球极区示意图：太阳贴着地平线，阳光照不到环形山坑底，坑底的永久阴影区里存有水冰">
+      <figure class="crater-diagram">
+        <svg viewBox="0 55 800 245" role="img" data-i18n-aria="w.svgAria" aria-label="月球极区示意图：太阳贴着地平线，阳光照不到环形山坑底，坑底的永久阴影区里存有水冰">
           <defs>
             <clipPath id="belowRay"><path d="M258,166 L800,295 L800,300 L258,300 Z"/></clipPath>
           </defs>
@@ -353,88 +470,151 @@
             <line x1="525" y1="192" x2="600" y2="120"/>
           </g>
           <g class="diagram-label">
-            <text x="72" y="78">太阳（几乎贴着地平线）</text>
-            <text x="400" y="234" text-anchor="middle" style="fill:#bfe3f5;font-size:16px">水冰</text>
-            <text x="230" y="262" text-anchor="end">永久阴影区</text>
-            <text x="606" y="114">被照亮的坑壁</text>
+            <text x="72" y="78" data-i18n="w.lb1">太阳（几乎贴着地平线）</text>
+            <text x="400" y="234" text-anchor="middle" style="fill:#bfe3f5;font-size:16px" data-i18n="w.lb2">水冰</text>
+            <text x="230" y="262" text-anchor="end" data-i18n="w.lb3">永久阴影区</text>
+            <text x="606" y="114" data-i18n="w.lb4">被照亮的坑壁</text>
           </g>
         </svg>
-        <figcaption>月球极区示意图（未按比例）。月球的自转轴只倾斜约 1.5°，所以在两极，太阳一年到头都只在地平线附近打转。一些深坑的坑底几十亿年都没见过阳光，温度低到 −230°C 以下，掉进去的水分子就被永远冻住了。</figcaption>
+        <figcaption data-i18n="w.caption">月球极区示意图（未按比例）。月球的自转轴只倾斜约 1.5°，所以在两极，太阳一年到头都只在地平线附近打转。一些深坑的坑底几十亿年都没见过阳光，温度低到 −230°C 以下，掉进去的水分子就被永远冻住了。</figcaption>
       </figure>
 
       <div class="stats" style="margin-bottom:40px">
-        <div class="stat"><div class="num">−230°C</div><div class="label">永久阴影区最低温度</div><div class="note">和冥王星表面差不多冷</div></div>
-        <div class="stat"><div class="num">约 5.6%</div><div class="label">南极坑底溅出物中的水冰</div><div class="note">2009 年 LCROSS 撞击实验测得（按质量）</div></div>
-        <div class="stat"><div class="num">100–412 ppm</div><div class="label">向阳面月壤中的水</div><div class="note">ppm 即百万分之一，比撒哈拉沙漠还干约 100 倍</div></div>
+        <div class="stat"><div class="num" data-i18n="ws1.num">−230°C</div><div class="label" data-i18n="ws1.label">永久阴影区最低温度</div><div class="note" data-i18n="ws1.note">和冥王星表面差不多冷</div></div>
+        <div class="stat"><div class="num" data-i18n="ws2.num">约 5.6%</div><div class="label" data-i18n="ws2.label">南极坑底溅出物中的水冰</div><div class="note" data-i18n="ws2.note">2009 年 LCROSS 撞击实验测得（按质量）</div></div>
+        <div class="stat"><div class="num" data-i18n="ws3.num">100–412 ppm</div><div class="label" data-i18n="ws3.label">向阳面月壤中的水</div><div class="note" data-i18n="ws3.note">ppm 即百万分之一，比撒哈拉沙漠还干约 100 倍</div></div>
       </div>
 
-      <h3 class="sub-title" style="margin-top:0">发现历程</h3>
+      <h3 class="sub-title" style="margin-top:0" data-i18n="w.tlH">发现历程</h3>
       <ol class="timeline" style="margin:12px 0 40px">
-        <li><span class="year">1969</span><div><h3>“月球是干的”</h3><p>阿波罗带回的样品里几乎测不到水，测到的一点点也被认为是在地球上沾染的。这个看法持续了将近 40 年。</p></div></li>
-        <li><span class="year">2008</span><div><h3>玻璃珠里的水</h3><p>科学家用更灵敏的仪器重新分析阿波罗带回的火山玻璃珠，在里面找到了水，说明月球内部本来就有水。</p></div></li>
-        <li><span class="year">2009</span><div><h3>两个重要发现</h3><p>印度月船一号上的 NASA 仪器在月面大范围探测到水的信号；同年，LCROSS 探测器撞进南极的卡比厄斯坑，在溅起的物质里直接测到了水冰。</p></div></li>
-        <li><span class="year">2018</span><div><h3>确认两极有冰</h3><p>科学家分析月船一号的数据，首次确认月球两极永久阴影区的表面裸露着水冰。</p></div></li>
-        <li><span class="year">2020</span><div><h3>阳光下也有水</h3><p>SOFIA 机载望远镜在被阳光照射的克拉维乌斯环形山测到了水分子，说明水不只藏在阴影里。</p></div></li>
-        <li><span class="year">2024</span><div><h3>嫦娥五号的新矿物</h3><p>在嫦娥五号带回的月壤里，科学家发现了一种含水矿物，水分子约占它质量的四成。</p></div></li>
+        <li><span class="year">1969</span><div><h3 data-i18n="wt1.h">“月球是干的”</h3><p data-i18n="wt1.p">阿波罗带回的样品里几乎测不到水，测到的一点点也被认为是在地球上沾染的。这个看法持续了将近 40 年。</p></div></li>
+        <li><span class="year">2008</span><div><h3 data-i18n="wt2.h">玻璃珠里的水</h3><p data-i18n="wt2.p">科学家用更灵敏的仪器重新分析阿波罗带回的火山玻璃珠，在里面找到了水，说明月球内部本来就有水。</p></div></li>
+        <li><span class="year">2009</span><div><h3 data-i18n="wt3.h">两个重要发现</h3><p data-i18n="wt3.p">印度月船一号上的 NASA 仪器在月面大范围探测到水的信号；同年，LCROSS 探测器撞进南极的卡比厄斯坑，在溅起的物质里直接测到了水冰。</p></div></li>
+        <li><span class="year">2018</span><div><h3 data-i18n="wt4.h">确认两极有冰</h3><p data-i18n="wt4.p">科学家分析月船一号的数据，首次确认月球两极永久阴影区的表面裸露着水冰。</p></div></li>
+        <li><span class="year">2020</span><div><h3 data-i18n="wt5.h">阳光下也有水</h3><p data-i18n="wt5.p">SOFIA 机载望远镜在被阳光照射的克拉维乌斯环形山测到了水分子，说明水不只藏在阴影里。</p></div></li>
+        <li><span class="year">2024</span><div><h3 data-i18n="wt6.h">嫦娥五号的新矿物</h3><p data-i18n="wt6.p">在嫦娥五号带回的月壤里，科学家发现了一种含水矿物，水分子约占它质量的四成。</p></div></li>
       </ol>
 
       <div class="cards" style="margin-bottom:40px">
-        <div class="card"><h3>水从哪里来？</h3><p>主要有三种来源：太阳风里的氢和月壤里的氧结合；彗星和小行星撞击时带来；远古火山喷发时从月球内部释放出来。</p></div>
-        <div class="card"><h3>为什么这么重要？</h3><p>从地球运水上月球非常昂贵。如果能就地取水，宇航员就有水喝；水还能分解出氧气供人呼吸。</p></div>
-        <div class="card"><h3>月球加油站</h3><p>水分解出的氢和氧正是火箭燃料。将来月球也许能成为飞往火星的“加油站”。所以月球南极是各国登月计划的热门目标。</p></div>
+        <div class="card"><h3 data-i18n="wc1.h">水从哪里来？</h3><p data-i18n="wc1.p">主要有三种来源：太阳风里的氢和月壤里的氧结合；彗星和小行星撞击时带来；远古火山喷发时从月球内部释放出来。</p></div>
+        <div class="card"><h3 data-i18n="wc2.h">为什么这么重要？</h3><p data-i18n="wc2.p">从地球运水上月球非常昂贵。如果能就地取水，宇航员就有水喝；水还能分解出氧气供人呼吸。</p></div>
+        <div class="card"><h3 data-i18n="wc3.h">月球加油站</h3><p data-i18n="wc3.p">水分解出的氢和氧正是火箭燃料。将来月球也许能成为飞往火星的“加油站”。所以月球南极是各国登月计划的热门目标。</p></div>
       </div>
 
-      <h3 class="sub-title" style="margin-top:0">算一算：一瓶水要挖多少月壤？</h3>
-      <p class="lead" style="margin-bottom:16px">不同地方的月壤含水量差别很大。选一个地点，或拖动滑块改变含水量。</p>
+      <h3 class="sub-title" style="margin-top:0" data-i18n="w.calcH">算一算：一瓶水要挖多少月壤？</h3>
+      <p class="lead" style="margin-bottom:16px" data-i18n="w.calcLead">不同地方的月壤含水量差别很大。选一个地点，或拖动滑块改变含水量。</p>
       <div class="water-calc">
-        <div class="presets" role="group" aria-label="选择地点">
-          <button data-ppm="100">向阳面月壤（约 100 ppm）</button>
-          <button data-ppm="400">向阳面较湿处（约 400 ppm）</button>
-          <button data-ppm="56000">南极坑底冰土（约 5.6%）</button>
+        <div class="presets" role="group" data-i18n-aria="w.presetsAria" aria-label="选择地点">
+          <button data-ppm="100" data-i18n="w.p1">向阳面月壤（约 100 ppm）</button>
+          <button data-ppm="400" data-i18n="w.p2">向阳面较湿处（约 400 ppm）</button>
+          <button data-ppm="56000" data-i18n="w.p3">南极坑底冰土（约 5.6%）</button>
         </div>
-        <label for="waterSlider" class="water-sub">含水量：<span id="waterPct"></span></label>
+        <label for="waterSlider" class="water-sub"><span data-i18n="w.label">含水量：</span><span id="waterPct"></span></label>
         <input type="range" id="waterSlider" min="0" max="1000" value="0">
-        <p class="water-result">要得到一瓶 500 毫升的水，需要处理约 <b id="soilKg"></b> 月壤</p>
+        <p class="water-result" id="waterResult"></p>
         <p class="water-sub" id="soilCompare"></p>
         <div class="soil-bar" aria-hidden="true"><div id="soilBar"></div></div>
       </div>
     </div>
   </section>
 
+  <!-- ========== 探月 ========== -->
   <section id="explore">
     <div class="wrap">
-      <h2>人类探月</h2>
-      <p class="lead">从第一张月球背面照片到采样返回，几个里程碑。</p>
+      <h2 data-i18n="ex.h">人类探月</h2>
+      <p class="lead" data-i18n="ex.lead">从第一张月球背面照片到采样返回，几个里程碑。</p>
       <ol class="timeline">
-        <li><span class="year">1959</span><div><h3>月球 3 号</h3><p>苏联探测器首次拍到月球背面的照片。</p></div></li>
-        <li><span class="year">1969</span><div><h3>阿波罗 11 号</h3><p>7 月 20 日，阿姆斯特朗和奥尔德林成为最早登上月球的人。</p></div></li>
-        <li><span class="year">1972</span><div><h3>阿波罗 17 号</h3><p>迄今最后一次载人登月。1969 到 1972 年间共有 12 人在月面行走。</p></div></li>
-        <li><span class="year">2007</span><div><h3>嫦娥一号</h3><p>中国第一颗绕月探测器发射，开启中国探月工程。</p></div></li>
-        <li><span class="year">2019</span><div><h3>嫦娥四号</h3><p>人类探测器首次在月球背面软着陆，玉兔二号月球车开始巡视。</p></div></li>
-        <li><span class="year">2020</span><div><h3>嫦娥五号</h3><p>带回约 1.7 公斤月壤样本，这是 40 多年来人类首次从月球采样返回。</p></div></li>
-        <li><span class="year">2024</span><div><h3>嫦娥六号</h3><p>首次从月球背面采样，并把样品带回地球。</p></div></li>
+        <li><span class="year">1959</span><div><h3 data-i18n="ex1.h">月球 3 号</h3><p data-i18n="ex1.p">苏联探测器首次拍到月球背面的照片。</p></div></li>
+        <li><span class="year">1969</span><div><h3 data-i18n="ex2.h">阿波罗 11 号</h3><p data-i18n="ex2.p">7 月 20 日，阿姆斯特朗和奥尔德林成为最早登上月球的人。</p></div></li>
+        <li><span class="year">1972</span><div><h3 data-i18n="ex3.h">阿波罗 17 号</h3><p data-i18n="ex3.p">迄今最后一次载人登月。1969 到 1972 年间共有 12 人在月面行走。</p></div></li>
+        <li><span class="year">2007</span><div><h3 data-i18n="ex4.h">嫦娥一号</h3><p data-i18n="ex4.p">中国第一颗绕月探测器发射，开启中国探月工程。</p></div></li>
+        <li><span class="year">2019</span><div><h3 data-i18n="ex5.h">嫦娥四号</h3><p data-i18n="ex5.p">人类探测器首次在月球背面软着陆，玉兔二号月球车开始巡视。</p></div></li>
+        <li><span class="year">2020</span><div><h3 data-i18n="ex6.h">嫦娥五号</h3><p data-i18n="ex6.p">带回约 1.7 公斤月壤样本，这是 40 多年来人类首次从月球采样返回。</p></div></li>
+        <li><span class="year">2024</span><div><h3 data-i18n="ex7.h">嫦娥六号</h3><p data-i18n="ex7.p">首次从月球背面采样，并把样品带回地球。</p></div></li>
       </ol>
     </div>
   </section>
 
+  <!-- ========== 文化 ========== -->
   <section id="culture">
     <div class="wrap">
-      <h2>月亮与中国文化</h2>
-      <p class="lead">嫦娥奔月、玉兔捣药、中秋赏月，月亮在中国诗词里常和思乡、团圆联系在一起。</p>
+      <h2 data-i18n="cu.h">月亮与中国文化</h2>
+      <p class="lead" data-i18n="cu.lead">嫦娥奔月、玉兔捣药、中秋赏月，月亮在中国诗词里常和思乡、团圆联系在一起。</p>
       <div class="poems">
-        <div class="poem"><div class="line">举头望明月，低头思故乡。</div><div class="src">李白《静夜思》</div></div>
-        <div class="poem"><div class="line">但愿人长久，千里共婵娟。</div><div class="src">苏轼《水调歌头》</div></div>
-        <div class="poem"><div class="line">海上生明月，天涯共此时。</div><div class="src">张九龄《望月怀远》</div></div>
-        <div class="poem"><div class="line">露从今夜白，月是故乡明。</div><div class="src">杜甫《月夜忆舍弟》</div></div>
+        <div class="poem"><div class="line zh-text" lang="zh-CN">举头望明月，低头思故乡。</div><div class="trans" data-i18n="po1.t"></div><div class="src" data-i18n="po1.s">李白《静夜思》</div></div>
+        <div class="poem"><div class="line zh-text" lang="zh-CN">但愿人长久，千里共婵娟。</div><div class="trans" data-i18n="po2.t"></div><div class="src" data-i18n="po2.s">苏轼《水调歌头》</div></div>
+        <div class="poem"><div class="line zh-text" lang="zh-CN">海上生明月，天涯共此时。</div><div class="trans" data-i18n="po3.t"></div><div class="src" data-i18n="po3.s">张九龄《望月怀远》</div></div>
+        <div class="poem"><div class="line zh-text" lang="zh-CN">露从今夜白，月是故乡明。</div><div class="trans" data-i18n="po4.t"></div><div class="src" data-i18n="po4.s">杜甫《月夜忆舍弟》</div></div>
       </div>
     </div>
   </section>
 </main>
 
-<footer>moonspace · 一个介绍月球的网页</footer>
+<footer data-i18n="footer">moonspace · 一个介绍月球的网页</footer>
 
+<script src="i18n.js"></script>
 <script>
-// ---------- 星空背景 ----------
+// =====================================================================
+// 多语言核心
+// =====================================================================
+const LANGS = ['zh', 'en', 'ar'];
+const DICT = window.MOON_I18N; // 来自 i18n.js
+// 页面里的中文就是原文：启动时收集起来，切回中文时用
+document.querySelectorAll('[data-i18n]').forEach(el => {
+  const k = el.dataset.i18n;
+  if (!(k in DICT.zh)) DICT.zh[k] = el instanceof SVGElement ? el.textContent : el.innerHTML;
+});
+document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+  const k = el.dataset.i18nAria;
+  if (!(k in DICT.zh)) DICT.zh[k] = el.getAttribute('aria-label');
+});
+DICT.zh['doc.title'] = document.title;
+
+let LANG = document.documentElement.dataset.lang;
+
+// t('键名', {变量}) 取当前语言的文字；缺了就退回中文
+function t(key, vars) {
+  let s = DICT[LANG] && DICT[LANG][key];
+  if (s == null) s = DICT.zh[key];
+  if (s == null) return key;
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+  return s;
+}
+
+const refreshers = []; // 各个模块注册的“语言变了就重画”的函数
+
+function applyStatic() {
+  const root = document.documentElement;
+  root.dataset.lang = LANG;
+  root.lang = LANG === 'zh' ? 'zh-CN' : LANG;
+  root.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+  document.title = t('doc.title');
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const v = t(el.dataset.i18n);
+    if (el instanceof SVGElement) el.textContent = v; else el.innerHTML = v;
+  });
+  document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
+  document.getElementById('langSel').value = LANG;
+}
+
+function setLang(lang) {
+  LANG = lang;
+  try { localStorage.setItem('moon-lang', lang); } catch (e) {}
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set('lang', lang);
+    history.replaceState(null, '', url);
+  } catch (e) {}
+  applyStatic();
+  refreshers.forEach(f => f());
+}
+
+applyStatic();
+document.getElementById('langSel').addEventListener('change', e => setLang(e.target.value));
+
+// =====================================================================
+// 星空背景
+// =====================================================================
 (function () {
   const c = document.getElementById('stars');
   const ctx = c.getContext('2d');
@@ -466,105 +646,99 @@
   resize(); requestAnimationFrame(draw);
 })();
 
-// ---------- 月相模拟 ----------
+// =====================================================================
+// 月相模拟
+// =====================================================================
 const SYNODIC = 29.530588853;
-const canvas = document.getElementById('phaseCanvas');
-const pctx = canvas.getContext('2d');
-const slider = document.getElementById('phaseSlider');
-const nameEl = document.getElementById('phaseName');
-const infoEl = document.getElementById('phaseInfo');
-const descEl = document.getElementById('phaseDesc');
+const phase = (function () {
+  const canvas = document.getElementById('phaseCanvas');
+  const pctx = canvas.getContext('2d');
+  const slider = document.getElementById('phaseSlider');
+  const nameEl = document.getElementById('phaseName');
+  const infoEl = document.getElementById('phaseInfo');
+  const descEl = document.getElementById('phaseDesc');
+  const playBtn = document.getElementById('playBtn');
+  // 每个月相到第几天为止（月龄），文字在 i18n.js 的 phase.n0~n8 / phase.d0~d8
+  const LIMITS = [1.0, 6.4, 8.4, 13.8, 15.8, 21.1, 23.1, 28.5, 99];
+  let isToday = false;
 
-const PHASES = [
-  { max: 1.0,  name: '新月',   desc: '月球位于地球和太阳之间，被照亮的一面背对我们，几乎看不见。农历初一。' },
-  { max: 6.4,  name: '蛾眉月', desc: '傍晚出现在西边天空的一弯细月，亮的部分在右侧。' },
-  { max: 8.4,  name: '上弦月', desc: '右半边亮，形状像半个圆。约在农历初七、初八，上半夜可见。' },
-  { max: 13.8, name: '盈凸月', desc: '亮的部分超过一半，并且一天天变大。' },
-  { max: 15.8, name: '满月',   desc: '地球位于太阳和月球之间，整个圆面都被照亮，整夜可见。农历十五前后。' },
-  { max: 21.1, name: '亏凸月', desc: '满月之后，亮面从右侧开始变小。' },
-  { max: 23.1, name: '下弦月', desc: '左半边亮，后半夜升起，清晨挂在南边天空。约在农历二十二、二十三。' },
-  { max: 28.5, name: '残月',   desc: '黎明前出现在东方的一弯细月，亮的部分在左侧。' },
-  { max: 99,   name: '新月',   desc: '又回到新月，一个循环结束，大约用时 29.5 天。' }
-];
+  function draw(age) {
+    const W = canvas.width, cx = W / 2, cy = W / 2, r = W * 0.42;
+    const p = age / SYNODIC;              // 0 新月, 0.5 满月
+    const k = Math.cos(2 * Math.PI * p);  // 明暗界线椭圆的横向半径比例
+    const rx = r * Math.abs(k);
+    const waxing = p < 0.5;
 
-function drawPhase(age) {
-  const W = canvas.width, cx = W / 2, cy = W / 2, r = W * 0.42;
-  const p = age / SYNODIC;              // 0 新月, 0.5 满月
-  const k = Math.cos(2 * Math.PI * p);  // 明暗界线椭圆的横向半径比例
-  const rx = r * Math.abs(k);
-  const waxing = p < 0.5;
+    pctx.clearRect(0, 0, W, W);
+    pctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--dark-side').trim() || '#1a1d27';
+    pctx.beginPath(); pctx.arc(cx, cy, r, 0, Math.PI * 2); pctx.fill();
 
-  pctx.clearRect(0, 0, W, W);
-  // 暗面
-  pctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--dark-side').trim() || '#1a1d27';
-  pctx.beginPath(); pctx.arc(cx, cy, r, 0, Math.PI * 2); pctx.fill();
+    pctx.save();
+    pctx.beginPath();
+    if (waxing) {
+      pctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, false);
+      if (k > 0) pctx.ellipse(cx, cy, rx, r, 0, Math.PI / 2, -Math.PI / 2, true);
+      else       pctx.ellipse(cx, cy, rx, r, 0, Math.PI / 2, 3 * Math.PI / 2, false);
+    } else {
+      pctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, true);
+      if (k > 0) pctx.ellipse(cx, cy, rx, r, 0, Math.PI / 2, 3 * Math.PI / 2, false);
+      else       pctx.ellipse(cx, cy, rx, r, 0, Math.PI / 2, -Math.PI / 2, true);
+    }
+    pctx.closePath();
+    const g = pctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
+    g.addColorStop(0, '#fbf8ee'); g.addColorStop(0.6, '#e6e0cd'); g.addColorStop(1, '#b3ad9a');
+    pctx.fillStyle = g;
+    pctx.fill();
+    pctx.clip();
+    pctx.fillStyle = 'rgba(80, 76, 66, 0.22)';
+    [[-0.35, -0.25, 0.22], [0.15, -0.38, 0.2], [-0.05, 0.12, 0.26], [0.42, 0.18, 0.13], [-0.5, 0.35, 0.1]]
+      .forEach(([x, y, s]) => { pctx.beginPath(); pctx.arc(cx + x * r, cy + y * r, s * r, 0, Math.PI * 2); pctx.fill(); });
+    pctx.restore();
 
-  // 亮面路径
-  pctx.save();
-  pctx.beginPath();
-  if (waxing) {
-    pctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, false);          // 右半圆
-    if (k > 0) pctx.ellipse(cx, cy, rx, r, 0, Math.PI / 2, -Math.PI / 2, true);  // 月牙：界线向右鼓
-    else       pctx.ellipse(cx, cy, rx, r, 0, Math.PI / 2, 3 * Math.PI / 2, false); // 凸月：界线向左鼓
-  } else {
-    pctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, true);           // 左半圆
-    if (k > 0) pctx.ellipse(cx, cy, rx, r, 0, Math.PI / 2, 3 * Math.PI / 2, false);
-    else       pctx.ellipse(cx, cy, rx, r, 0, Math.PI / 2, -Math.PI / 2, true);
+    const lit = Math.round((1 - k) / 2 * 100);
+    const i = LIMITS.findIndex(x => age < x);
+    nameEl.textContent = t('phase.n' + i);
+    infoEl.textContent = t('phase.info', { age: age.toFixed(1), lit }) + (isToday ? ' ' + t('phase.today') : '');
+    descEl.textContent = t('phase.d' + i);
   }
-  pctx.closePath();
-  const g = pctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
-  g.addColorStop(0, '#fbf8ee'); g.addColorStop(0.6, '#e6e0cd'); g.addColorStop(1, '#b3ad9a');
-  pctx.fillStyle = g;
-  pctx.fill();
-  // 在亮面里画月海
-  pctx.clip();
-  pctx.fillStyle = 'rgba(80, 76, 66, 0.22)';
-  [[-0.35, -0.25, 0.22], [0.15, -0.38, 0.2], [-0.05, 0.12, 0.26], [0.42, 0.18, 0.13], [-0.5, 0.35, 0.1]]
-    .forEach(([x, y, s]) => { pctx.beginPath(); pctx.arc(cx + x * r, cy + y * r, s * r, 0, Math.PI * 2); pctx.fill(); });
-  pctx.restore();
 
-  // 文字信息
-  const lit = Math.round((1 - k) / 2 * 100);
-  const ph = PHASES.find(x => age < x.max);
-  nameEl.textContent = ph.name;
-  infoEl.textContent = `月龄第 ${age.toFixed(1)} 天 · 照亮 ${lit}%`;
-  descEl.textContent = ph.desc;
-}
+  function todayAge() {
+    const ref = Date.UTC(2000, 0, 6, 18, 14); // 已知的一次新月
+    const days = (Date.now() - ref) / 86400000;
+    return ((days % SYNODIC) + SYNODIC) % SYNODIC;
+  }
+  function showToday() { stopPlay(); isToday = true; const a = todayAge(); slider.value = a; draw(a); }
 
-function todayAge() {
-  const ref = Date.UTC(2000, 0, 6, 18, 14); // 已知的一次新月
-  const days = (Date.now() - ref) / 86400000;
-  return ((days % SYNODIC) + SYNODIC) % SYNODIC;
-}
+  let playing = null;
+  function setPlayLabel() { playBtn.textContent = playing ? t('phase.pause') : t('phase.play'); }
+  function stopPlay() { if (playing) { cancelAnimationFrame(playing); playing = null; setPlayLabel(); } }
 
-slider.addEventListener('input', () => { stopPlay(); drawPhase(+slider.value); });
-document.getElementById('todayBtn').addEventListener('click', () => {
-  stopPlay();
-  const a = todayAge(); slider.value = a; drawPhase(a);
-  infoEl.textContent += '（今天）';
-});
-
-let playing = null;
-const playBtn = document.getElementById('playBtn');
-function stopPlay() { if (playing) { cancelAnimationFrame(playing); playing = null; playBtn.textContent = '▶ 播放一个月'; } }
-playBtn.addEventListener('click', () => {
-  if (playing) return stopPlay();
-  playBtn.textContent = '⏸ 暂停';
-  let last = performance.now();
-  const step = now => {
-    let a = +slider.value + (now - last) / 1000 * 3; // 每秒 3 天
-    last = now;
-    if (a > SYNODIC) a -= SYNODIC;
-    slider.value = a; drawPhase(a);
+  slider.addEventListener('input', () => { stopPlay(); isToday = false; draw(+slider.value); });
+  document.getElementById('todayBtn').addEventListener('click', showToday);
+  playBtn.addEventListener('click', () => {
+    if (playing) return stopPlay();
+    isToday = false;
+    let last = performance.now();
+    const step = now => {
+      let a = +slider.value + (now - last) / 1000 * 3; // 每秒 3 天
+      last = now;
+      if (a > SYNODIC) a -= SYNODIC;
+      slider.value = a; draw(a);
+      playing = requestAnimationFrame(step);
+    };
     playing = requestAnimationFrame(step);
-  };
-  playing = requestAnimationFrame(step);
-});
+    setPlayLabel();
+  });
 
-// 打开页面时显示今天的月相
-(() => { const a = todayAge(); slider.value = a; drawPhase(a); infoEl.textContent += '（今天）'; })();
+  refreshers.push(() => { draw(+slider.value); setPlayLabel(); });
+  setPlayLabel();
+  showToday();
+  return { redraw: () => draw(+slider.value) };
+})();
 
-// ---------- 浅色 / 深色切换 ----------
+// =====================================================================
+// 浅色 / 深色切换
+// =====================================================================
 (function () {
   const root = document.documentElement;
   const btn = document.getElementById('themeBtn');
@@ -572,10 +746,8 @@ playBtn.addEventListener('click', () => {
   const current = () => root.dataset.theme || (sysLight.matches ? 'light' : 'dark');
   function render() {
     // 按钮显示的是“点了之后会切换到”的主题
-    btn.textContent = current() === 'dark' ? '☀️ 浅色' : '🌙 深色';
-    const info = infoEl.textContent;
-    drawPhase(+slider.value);
-    infoEl.textContent = info;
+    btn.textContent = current() === 'dark' ? t('theme.toLight') : t('theme.toDark');
+    phase.redraw();
   }
   btn.addEventListener('click', () => {
     const next = current() === 'dark' ? 'light' : 'dark';
@@ -584,10 +756,210 @@ playBtn.addEventListener('click', () => {
     render();
   });
   sysLight.addEventListener('change', () => { if (!root.dataset.theme) render(); });
+  refreshers.push(render);
   render();
 })();
 
-// ---------- 撞击模拟 ----------
+// 可重复的伪随机数
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, u) => a + (b - a) * u;
+const smooth = u => u * u * (3 - 2 * u);
+
+// =====================================================================
+// 月球的形成：大碰撞动画
+// =====================================================================
+(function () {
+  const cv = document.getElementById('formCanvas');
+  const ctx = cv.getContext('2d');
+  const slider = document.getElementById('formSlider');
+  const playBtn = document.getElementById('formPlay');
+  const stepsEl = document.getElementById('formSteps');
+  const stepEl = document.getElementById('formStep');
+  const titleEl = document.getElementById('formTitle');
+  const textEl = document.getElementById('formText');
+
+  const W = cv.width, H = cv.height, cx = W / 2, cy = H / 2 + 10;
+  const ER = 44;        // 地球半径（像素）
+  const SQ = 0.38;      // 轨道压扁比例，看起来像斜着看
+  const STAGES = [0, 0.22, 0.4, 0.62, 0.8];       // 每一步开始的进度
+  const JUMPS = [0.12, 0.27, 0.5, 0.72, 1];        // 点步骤按钮跳到的位置
+  const rand = rng(7);
+
+  const bg = Array.from({ length: 140 }, () => ({ x: rand() * W, y: rand() * H, r: rand() * 1.3 + 0.3, a: rand() * 0.6 + 0.2 }));
+
+  const IMPACT = -2.3;  // 撞击点方向（左上）
+  const P = { x: cx + ER * Math.cos(IMPACT), y: cy + ER * Math.sin(IMPACT) };
+  const TR = ER * 0.55; // 忒伊亚半径
+  const T0 = { x: cx - 470, y: cy - 205 };
+  const T1 = { x: P.x + TR * Math.cos(IMPACT) * 0.85 + 10, y: P.y + TR * Math.sin(IMPACT) * 0.85 };
+
+  const parts = Array.from({ length: 320 }, () => {
+    const rr = ER * (1.45 + rand() * 1.7);
+    return {
+      ang: rand() * Math.PI * 2, rr, w: 1 / Math.pow(rr / ER, 1.5),
+      dir: IMPACT + (rand() - 0.5) * 2.2, dist: ER * (0.6 + rand() * 2.2),
+      size: 0.8 + rand() * 1.8, off: (rand() - 0.5) * 8
+    };
+  });
+
+  // 颜色随时间变化：[进度, [r,g,b]]
+  function colorAt(stops, t) {
+    for (let i = 1; i < stops.length; i++) {
+      if (t <= stops[i][0]) {
+        const u = (t - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0] || 1);
+        const a = stops[i - 1][1], b = stops[i][1];
+        return a.map((v, j) => Math.round(lerp(v, b[j], clamp(u))));
+      }
+    }
+    return stops[stops.length - 1][1];
+  }
+  const EARTH_C = [[0, [122, 106, 94]], [0.22, [122, 106, 94]], [0.26, [255, 150, 70]], [0.5, [225, 95, 45]], [0.75, [105, 78, 70]], [1, [72, 108, 156]]];
+  const DEBRIS_C = [[0.22, [255, 210, 140]], [0.4, [255, 135, 65]], [0.7, [180, 168, 152]], [1, [180, 168, 152]]];
+  const MOON_C = [[0.62, [235, 140, 80]], [0.85, [200, 195, 184]], [1, [200, 195, 184]]];
+  const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+  const orbitR = t => t < 0.8 ? ER * 3.0 : ER * (3.0 + 3.4 * smooth(clamp((t - 0.8) / 0.2)));
+  const moonAng = t => 0.9 + (t - 0.62) * 14;
+  const moonPos = t => { const a = moonAng(t), r = orbitR(t); return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) * SQ, front: Math.sin(a) > 0 }; };
+  const ringPos = (p, t) => { const a = p.ang + p.w * (t - 0.3) * 26; return { x: cx + p.rr * Math.cos(a), y: cy + p.rr * Math.sin(a) * SQ, front: Math.sin(a) > 0 }; };
+
+  function particle(p, t) {
+    if (t < 0.22 || t >= 0.8) return null;
+    if (t < 0.4) {
+      const u = (t - 0.22) / 0.18;
+      const s = 1 - Math.pow(1 - clamp(u * 1.8), 2);
+      const sp = { x: P.x + Math.cos(p.dir) * p.dist * s, y: P.y + Math.sin(p.dir) * p.dist * s };
+      const rp = ringPos(p, t), k = smooth(clamp((u - 0.35) / 0.65));
+      return { x: lerp(sp.x, rp.x, k), y: lerp(sp.y, rp.y, k), front: k < 0.5 ? true : rp.front, a: 1 };
+    }
+    const rp = ringPos(p, t);
+    if (t < 0.62) return { ...rp, a: 1 };
+    const u = (t - 0.62) / 0.18, m = moonPos(t), e = u * u;
+    return { x: lerp(rp.x, m.x + p.off, e), y: lerp(rp.y, m.y + p.off * 0.4, e), front: e > 0.5 ? m.front : rp.front, a: 1 - u * 0.7 };
+  }
+
+  function drawBody(x, y, r, c, light = 1) {
+    const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+    g.addColorStop(0, rgb(c.map(v => Math.min(255, v + 50 * light))));
+    g.addColorStop(1, rgb(c.map(v => v * 0.55)));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function render(t) {
+    ctx.fillStyle = '#05070d'; ctx.fillRect(0, 0, W, H);
+    for (const s of bg) { ctx.fillStyle = `rgba(255,255,255,${s.a})`; ctx.fillRect(s.x, s.y, s.r, s.r); }
+
+    // 月球轨道（虚线）
+    if (t >= 0.62) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(200,195,184,${0.35 * smooth(clamp((t - 0.62) / 0.15))})`;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 7]);
+      ctx.beginPath(); ctx.ellipse(cx, cy, orbitR(t), orbitR(t) * SQ, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    const pts = parts.map(p => [p, particle(p, t)]).filter(x => x[1]);
+    const dc = colorAt(DEBRIS_C, t);
+    const drawParts = front => {
+      for (const [p, q] of pts) {
+        if (q.front !== front) continue;
+        ctx.fillStyle = rgb(dc, q.a * (front ? 1 : 0.7));
+        ctx.beginPath(); ctx.arc(q.x, q.y, p.size * (front ? 1.15 : 0.85), 0, Math.PI * 2); ctx.fill();
+      }
+    };
+
+    const mr = t < 0.62 ? 0 : ER * 0.27 * smooth(clamp((t - 0.62) / 0.18));
+    const m = moonPos(t), mc = colorAt(MOON_C, t);
+
+    drawParts(false);
+    if (mr > 0 && !m.front) drawBody(m.x, m.y, mr, mc);
+
+    // 地球和熔融时的光晕
+    const ec = colorAt(EARTH_C, t);
+    const glow = t < 0.22 ? 0 : t < 0.26 ? (t - 0.22) / 0.04 : clamp(1 - (t - 0.26) / 0.44);
+    if (glow > 0) {
+      const g = ctx.createRadialGradient(cx, cy, ER * 0.9, cx, cy, ER * 2.2);
+      g.addColorStop(0, `rgba(255,120,50,${0.45 * glow})`); g.addColorStop(1, 'rgba(255,120,50,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, ER * 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+    drawBody(cx, cy, ER, ec);
+
+    // 忒伊亚飞来
+    if (t < 0.22) {
+      const u = t / 0.22, e = u * u;
+      const x = lerp(T0.x, T1.x, e), y = lerp(T0.y, T1.y, e);
+      const tail = ctx.createLinearGradient(x, y, x - (T1.x - T0.x) * 0.12, y - (T1.y - T0.y) * 0.12);
+      tail.addColorStop(0, 'rgba(165,150,135,0.25)'); tail.addColorStop(1, 'rgba(165,150,135,0)');
+      ctx.strokeStyle = tail; ctx.lineWidth = TR * 1.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - (T1.x - T0.x) * 0.12, y - (T1.y - T0.y) * 0.12); ctx.stroke();
+      drawBody(x, y, TR, [165, 150, 135]);
+    }
+
+    drawParts(true);
+    if (mr > 0 && m.front) drawBody(m.x, m.y, mr, mc);
+
+    // 撞击闪光
+    if (t >= 0.22 && t < 0.34) {
+      const a = 1 - (t - 0.22) / 0.12, R = ER * 3 * (0.4 + 0.6 * (1 - a));
+      const g = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, R);
+      g.addColorStop(0, `rgba(255,250,225,${a})`); g.addColorStop(0.4, `rgba(255,190,110,${0.6 * a})`); g.addColorStop(1, 'rgba(255,150,80,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(P.x, P.y, R, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // 步骤按钮 1~5
+  const stepBtns = JUMPS.map((j, i) => {
+    const b = document.createElement('button');
+    b.textContent = String(i + 1);
+    b.addEventListener('click', () => { stop(); slider.value = Math.round(j * 1000); update(); });
+    stepsEl.appendChild(b);
+    return b;
+  });
+
+  function update() {
+    const prog = +slider.value / 1000;
+    render(prog);
+    const idx = STAGES.filter(s => prog >= s).length - 1;
+    stepEl.textContent = t('form.step', { n: idx + 1 });
+    titleEl.textContent = t('form.s' + (idx + 1) + 'h');
+    textEl.textContent = t('form.s' + (idx + 1) + 'p');
+    stepBtns.forEach((b, i) => {
+      b.setAttribute('aria-label', t('form.step', { n: i + 1 }));
+      if (i === idx) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+  }
+
+  let playing = null;
+  function setLabel() {
+    playBtn.textContent = playing ? t('form.pause') : (+slider.value >= 1000 ? t('form.replay') : t('form.play'));
+  }
+  function stop() { if (playing) { cancelAnimationFrame(playing); playing = null; } setLabel(); }
+  playBtn.addEventListener('click', () => {
+    if (playing) return stop();
+    if (+slider.value >= 1000) slider.value = 0;
+    let last = performance.now();
+    const step = now => {
+      const v = Math.min(1000, +slider.value + (now - last) / 16);  // 全程约 16 秒
+      last = now;
+      slider.value = v; update();
+      if (v >= 1000) { playing = null; setLabel(); return; }
+      playing = requestAnimationFrame(step);
+    };
+    playing = requestAnimationFrame(step);
+    setLabel();
+  });
+  slider.addEventListener('input', () => { stop(); update(); });
+
+  refreshers.push(() => { update(); setLabel(); });
+  update(); setLabel();
+})();
+
+// =====================================================================
+// 撞击模拟
+// =====================================================================
 (function () {
   const cv = document.getElementById('impactCanvas');
   const ctx = cv.getContext('2d');
@@ -595,19 +967,15 @@ playBtn.addEventListener('click', () => {
   const countEl = document.getElementById('impactCount');
   const W = cv.width, H = cv.height;
   let count = 0;
-
-  // 可重复的伪随机数，让初始月面每次都一样
-  function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+  const showCount = () => { countEl.textContent = t('cr.count', { n: count }); };
 
   function drawCrater(x, y, R, rays, rand) {
     rand = rand || Math.random;
-    // 溅射物：坑外一圈亮一点的区域
     let g = ctx.createRadialGradient(x, y, R * 0.9, x, y, R * 2.3);
     g.addColorStop(0, 'rgba(235,230,215,0.30)');
     g.addColorStop(1, 'rgba(235,230,215,0)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, y, R * 2.3, 0, Math.PI * 2); ctx.fill();
-    // 辐射纹
     if (rays) {
       ctx.strokeStyle = 'rgba(245,240,228,0.22)';
       const n = 9 + Math.floor(rand() * 7);
@@ -620,20 +988,18 @@ playBtn.addEventListener('click', () => {
         ctx.stroke();
       }
     }
-    // 坑内：光从左上方照来，左上坑壁在阴影里，右下坑壁被照亮
+    // 光从左上方照来，左上坑壁在阴影里，右下坑壁被照亮
     g = ctx.createLinearGradient(x - R, y - R, x + R, y + R);
     g.addColorStop(0, 'rgba(30,28,24,0.75)');
     g.addColorStop(0.55, 'rgba(110,106,96,0.35)');
     g.addColorStop(1, 'rgba(240,235,220,0.45)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
-    // 坑缘：外侧左上亮、右下暗
     ctx.lineWidth = Math.max(1.5, R * 0.12);
     ctx.strokeStyle = 'rgba(250,246,235,0.55)';
     ctx.beginPath(); ctx.arc(x, y, R, Math.PI * 0.75, Math.PI * 1.75); ctx.stroke();
     ctx.strokeStyle = 'rgba(20,18,15,0.35)';
     ctx.beginPath(); ctx.arc(x, y, R, Math.PI * 1.75, Math.PI * 2.75); ctx.stroke();
-    // 大坑有中央峰
     if (R > 34) {
       const r = R * 0.16;
       g = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
@@ -644,31 +1010,28 @@ playBtn.addEventListener('click', () => {
     }
   }
 
+  let active = null; // 正在播放动画的那次撞击
+
   function reset() {
     active = null;
     const rand = rng(42);
     const g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, '#a7a297'); g.addColorStop(1, '#8b867b');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    // 细小颗粒
     for (let i = 0; i < 2500; i++) {
       ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)';
       ctx.fillRect(rand() * W, rand() * H, 2, 2);
     }
-    // 一片暗色“月海”
     ctx.fillStyle = 'rgba(60,58,52,0.18)';
     ctx.beginPath(); ctx.ellipse(W * 0.7, H * 0.6, 260, 140, -0.3, 0, Math.PI * 2); ctx.fill();
-    // 预先放一些老坑
     for (let i = 0; i < 40; i++) drawCrater(rand() * W, rand() * H, 3 + Math.pow(rand(), 3) * 40, false, rand);
-    count = 0; countEl.textContent = '已制造 0 个撞击坑';
+    count = 0; showCount();
   }
-
-  let active = null; // 正在播放动画的那次撞击
 
   function finish(a) {
     ctx.putImageData(a.before, 0, 0);
     drawCrater(a.x, a.y, a.R, true, rng(a.seed));
-    countEl.textContent = `已制造 ${++count} 个撞击坑`;
+    count++; showCount();
   }
 
   function impact(x, y) {
@@ -682,22 +1045,21 @@ playBtn.addEventListener('click', () => {
     // 保险：如果浏览器暂停了动画帧（比如标签页在后台），到时间也直接画完
     setTimeout(() => { if (active === me) { finish(me); active = null; } }, dur + 300);
     (function frame(now) {
-      if (active !== me) return; // 已被新的撞击接管
-      const t = Math.min(1, (now - start) / dur);
-      const e = 1 - Math.pow(1 - t, 3);
+      if (active !== me) return;
+      const u = Math.min(1, (now - start) / dur);
+      const e = 1 - Math.pow(1 - u, 3);
       ctx.putImageData(before, 0, 0);
-      drawCrater(x, y, R * Math.max(e, 0.05), t === 1, rng(seed));
-      // 闪光
-      if (t < 1) {
+      drawCrater(x, y, R * Math.max(e, 0.05), u === 1, rng(seed));
+      if (u < 1) {
         const f = ctx.createRadialGradient(x, y, 0, x, y, R * 2.5 * e + 1);
-        f.addColorStop(0, `rgba(255,245,210,${0.9 * (1 - t)})`);
+        f.addColorStop(0, `rgba(255,245,210,${0.9 * (1 - u)})`);
         f.addColorStop(1, 'rgba(255,245,210,0)');
         ctx.fillStyle = f;
         ctx.beginPath(); ctx.arc(x, y, R * 2.5 * e + 1, 0, Math.PI * 2); ctx.fill();
         requestAnimationFrame(frame);
       } else {
         active = null;
-        countEl.textContent = `已制造 ${++count} 个撞击坑`;
+        count++; showCount();
       }
     })(start);
   }
@@ -707,38 +1069,45 @@ playBtn.addEventListener('click', () => {
     impact((ev.clientX - b.left) * W / b.width, (ev.clientY - b.top) * H / b.height);
   });
   document.getElementById('impactClear').addEventListener('click', reset);
+  refreshers.push(showCount);
   reset();
 })();
 
-// ---------- 一瓶水要挖多少月壤 ----------
+// =====================================================================
+// 一瓶水要挖多少月壤
+// =====================================================================
 (function () {
   const slider = document.getElementById('waterSlider');
   const pctEl = document.getElementById('waterPct');
-  const kgEl = document.getElementById('soilKg');
+  const resEl = document.getElementById('waterResult');
   const cmpEl = document.getElementById('soilCompare');
   const bar = document.getElementById('soilBar');
   const btns = [...document.querySelectorAll('.water-calc .presets button')];
   // 滑块按对数刻度：100 ppm（0.01%）到 100,000 ppm（10%）
   const toPpm = v => Math.pow(10, 2 + 3 * v / 1000);
   const toVal = ppm => Math.round((Math.log10(ppm) - 2) / 3 * 1000);
-  const fmtPct = ppm => ppm >= 10000 ? (ppm / 10000).toFixed(1) + '%' : Math.round(ppm) + ' ppm（' + (ppm / 10000).toFixed(3) + '%）';
 
   function update() {
     const ppm = toPpm(+slider.value);
     const kg = 0.5 / (ppm / 1e6);
-    pctEl.textContent = fmtPct(ppm);
-    kgEl.textContent = kg >= 1000 ? (kg / 1000).toFixed(kg >= 10000 ? 0 : 1) + ' 吨' : Math.round(kg) + ' 公斤';
+    pctEl.textContent = ppm >= 10000
+      ? t('w.fmtPct', { pct: (ppm / 10000).toFixed(1) })
+      : t('w.fmtPpm', { ppm: Math.round(ppm), pct: (ppm / 10000).toFixed(3) });
+    const amt = kg >= 1000
+      ? t('w.unitT', { v: (kg / 1000).toFixed(kg >= 10000 ? 0 : 1) })
+      : t('w.unitKg', { v: Math.round(kg) });
+    resEl.innerHTML = t('w.result', { amt: '<b>' + amt + '</b>' });
     let cmp;
-    if (kg >= 1500) cmp = `差不多是 ${(kg / 1500).toFixed(1)} 辆小汽车那么重。`;
-    else if (kg >= 70) cmp = `差不多是 ${(kg / 70).toFixed(1)} 个成年人的体重。`;
-    else cmp = `大约 ${Math.max(1, Math.round(kg / 5))} 袋 5 公斤装的大米那么重。`;
-    cmpEl.textContent = cmp + ' 月壤的密度大约是每立方米 1.5 吨。';
-    // 进度条：挖得越多，条越长（对数）
+    if (kg >= 1500) cmp = t('w.cmpCar', { n: (kg / 1500).toFixed(1) });
+    else if (kg >= 70) cmp = t('w.cmpPeople', { n: (kg / 70).toFixed(1) });
+    else cmp = t('w.cmpRice', { n: Math.max(1, Math.round(kg / 5)) });
+    cmpEl.textContent = cmp + ' ' + t('w.density');
     bar.style.width = Math.min(100, Math.max(3, Math.log10(kg) / Math.log10(5000) * 100)) + '%';
     btns.forEach(b => b.setAttribute('aria-pressed', String(Math.abs(toVal(+b.dataset.ppm) - +slider.value) < 3)));
   }
   btns.forEach(b => b.addEventListener('click', () => { slider.value = toVal(+b.dataset.ppm); update(); }));
   slider.addEventListener('input', update);
+  refreshers.push(update);
   update();
 })();
 </script>
