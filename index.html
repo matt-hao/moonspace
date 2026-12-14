@@ -169,6 +169,16 @@
   .impact-ctrl input[type=range] { width: 140px; }
   #impactCount { margin-left: auto; font-variant-numeric: tabular-nums; }
 
+  /* 水和冰 */
+  .water-calc { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
+  .water-calc .presets { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+  .water-calc button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  .water-result { font-size: 18px; margin: 14px 0 4px; }
+  .water-result b { color: var(--accent); font-size: 28px; font-variant-numeric: tabular-nums; }
+  .water-sub { color: var(--muted); font-size: 14px; margin: 0; }
+  .soil-bar { height: 14px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 16px; }
+  .soil-bar > div { height: 100%; background: linear-gradient(90deg, #7fc4e8, #bfe3f5); width: 0; transition: width .25s; }
+
   footer { padding: 40px 0 60px; color: var(--muted); font-size: 13px; text-align: center; border-top: 1px solid var(--line); }
 
   @media (max-width: 720px) {
@@ -191,6 +201,7 @@
     <a href="#phases">月相</a>
     <a href="#science">科学</a>
     <a href="#craters">环形山</a>
+    <a href="#water">水冰</a>
     <a href="#explore">探索</a>
     <a href="#culture">文化</a>
     <button id="themeBtn" aria-label="切换浅色 / 深色">☀️ 浅色</button>
@@ -287,7 +298,7 @@
       <div class="cards">
         <div class="card"><h3>撞击的瞬间</h3><p>撞击物速度可达每秒几十公里，撞上月面时会瞬间汽化并引发爆炸。所以无论从哪个角度撞来，坑几乎都是圆的。</p></div>
         <div class="card"><h3>辐射纹</h3><p>一些年轻环形山周围有向外放射的明亮条纹，是被抛出的碎石。满月时用肉眼就能看到第谷环形山的辐射纹。</p></div>
-        <div class="card"><h3>坑里可能有冰</h3><p>月球两极附近有些坑的底部永远照不到太阳，温度极低，可能储存着水冰。这对未来建立月球基地很重要。</p></div>
+        <div class="card"><h3>坑里可能有冰</h3><p>月球两极附近有些坑的底部永远照不到太阳，温度极低，储存着水冰。这对未来建立月球基地很重要，<a href="#water" style="color:var(--accent)">下一节</a>会详细讲。</p></div>
       </div>
 
       <h3 class="sub-title">著名的环形山</h3>
@@ -308,6 +319,84 @@
           <button id="impactClear">重置月面</button>
           <span id="impactCount">已制造 0 个撞击坑</span>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="water">
+    <div class="wrap">
+      <h2>月球上的水和冰</h2>
+      <p class="lead">阿波罗带回月球样品之后的几十年里，科学家都以为月球是完全干燥的。现在我们知道月球上有水：大部分以冰的形式藏在两极永远照不到阳光的坑底，也有极少量分散在月壤和岩石里。</p>
+
+      <figure class="crater-diagram" style="margin:0 0 16px">
+        <svg viewBox="0 55 800 245" role="img" aria-label="月球极区示意图：太阳贴着地平线，阳光照不到环形山坑底，坑底的永久阴影区里存有水冰">
+          <defs>
+            <clipPath id="belowRay"><path d="M258,166 L800,295 L800,300 L258,300 Z"/></clipPath>
+          </defs>
+          <circle cx="40" cy="120" r="22" fill="#f2c66d"/>
+          <g stroke="#f2c66d" stroke-width="2" stroke-dasharray="7 6" opacity="0.8">
+            <line x1="62" y1="125" x2="258" y2="166"/>
+            <line x1="62" y1="112" x2="800" y2="200"/>
+            <line x1="62" y1="100" x2="800" y2="160"/>
+          </g>
+          <line x1="258" y1="166" x2="489" y2="221" stroke="#f2c66d" stroke-width="1.5" stroke-dasharray="3 6" opacity="0.6"/>
+          <path d="M0,175 L230,172 Q250,160 260,170 Q330,255 400,255 Q470,255 540,170 Q550,160 570,172 L800,175 L800,300 L0,300 Z" fill="var(--ground)"/>
+          <path d="M260,170 Q330,255 400,255 Q470,255 540,170 Z" fill="rgba(10,14,30,0.55)" clip-path="url(#belowRay)"/>
+          <path d="M489,221 Q515,198 540,170" fill="none" stroke="#f6e6b8" stroke-width="4" stroke-linecap="round"/>
+          <g fill="#bfe3f5">
+            <ellipse cx="345" cy="247" rx="26" ry="4"/>
+            <ellipse cx="400" cy="252" rx="34" ry="4"/>
+            <ellipse cx="452" cy="246" rx="18" ry="3.5"/>
+          </g>
+          <g class="diagram-leader">
+            <line x1="330" y1="215" x2="240" y2="240"/>
+            <line x1="525" y1="192" x2="600" y2="120"/>
+          </g>
+          <g class="diagram-label">
+            <text x="72" y="78">太阳（几乎贴着地平线）</text>
+            <text x="400" y="234" text-anchor="middle" style="fill:#bfe3f5;font-size:16px">水冰</text>
+            <text x="230" y="262" text-anchor="end">永久阴影区</text>
+            <text x="606" y="114">被照亮的坑壁</text>
+          </g>
+        </svg>
+        <figcaption>月球极区示意图（未按比例）。月球的自转轴只倾斜约 1.5°，所以在两极，太阳一年到头都只在地平线附近打转。一些深坑的坑底几十亿年都没见过阳光，温度低到 −230°C 以下，掉进去的水分子就被永远冻住了。</figcaption>
+      </figure>
+
+      <div class="stats" style="margin-bottom:40px">
+        <div class="stat"><div class="num">−230°C</div><div class="label">永久阴影区最低温度</div><div class="note">和冥王星表面差不多冷</div></div>
+        <div class="stat"><div class="num">约 5.6%</div><div class="label">南极坑底溅出物中的水冰</div><div class="note">2009 年 LCROSS 撞击实验测得（按质量）</div></div>
+        <div class="stat"><div class="num">100–412 ppm</div><div class="label">向阳面月壤中的水</div><div class="note">ppm 即百万分之一，比撒哈拉沙漠还干约 100 倍</div></div>
+      </div>
+
+      <h3 class="sub-title" style="margin-top:0">发现历程</h3>
+      <ol class="timeline" style="margin:12px 0 40px">
+        <li><span class="year">1969</span><div><h3>“月球是干的”</h3><p>阿波罗带回的样品里几乎测不到水，测到的一点点也被认为是在地球上沾染的。这个看法持续了将近 40 年。</p></div></li>
+        <li><span class="year">2008</span><div><h3>玻璃珠里的水</h3><p>科学家用更灵敏的仪器重新分析阿波罗带回的火山玻璃珠，在里面找到了水，说明月球内部本来就有水。</p></div></li>
+        <li><span class="year">2009</span><div><h3>两个重要发现</h3><p>印度月船一号上的 NASA 仪器在月面大范围探测到水的信号；同年，LCROSS 探测器撞进南极的卡比厄斯坑，在溅起的物质里直接测到了水冰。</p></div></li>
+        <li><span class="year">2018</span><div><h3>确认两极有冰</h3><p>科学家分析月船一号的数据，首次确认月球两极永久阴影区的表面裸露着水冰。</p></div></li>
+        <li><span class="year">2020</span><div><h3>阳光下也有水</h3><p>SOFIA 机载望远镜在被阳光照射的克拉维乌斯环形山测到了水分子，说明水不只藏在阴影里。</p></div></li>
+        <li><span class="year">2024</span><div><h3>嫦娥五号的新矿物</h3><p>在嫦娥五号带回的月壤里，科学家发现了一种含水矿物，水分子约占它质量的四成。</p></div></li>
+      </ol>
+
+      <div class="cards" style="margin-bottom:40px">
+        <div class="card"><h3>水从哪里来？</h3><p>主要有三种来源：太阳风里的氢和月壤里的氧结合；彗星和小行星撞击时带来；远古火山喷发时从月球内部释放出来。</p></div>
+        <div class="card"><h3>为什么这么重要？</h3><p>从地球运水上月球非常昂贵。如果能就地取水，宇航员就有水喝；水还能分解出氧气供人呼吸。</p></div>
+        <div class="card"><h3>月球加油站</h3><p>水分解出的氢和氧正是火箭燃料。将来月球也许能成为飞往火星的“加油站”。所以月球南极是各国登月计划的热门目标。</p></div>
+      </div>
+
+      <h3 class="sub-title" style="margin-top:0">算一算：一瓶水要挖多少月壤？</h3>
+      <p class="lead" style="margin-bottom:16px">不同地方的月壤含水量差别很大。选一个地点，或拖动滑块改变含水量。</p>
+      <div class="water-calc">
+        <div class="presets" role="group" aria-label="选择地点">
+          <button data-ppm="100">向阳面月壤（约 100 ppm）</button>
+          <button data-ppm="400">向阳面较湿处（约 400 ppm）</button>
+          <button data-ppm="56000">南极坑底冰土（约 5.6%）</button>
+        </div>
+        <label for="waterSlider" class="water-sub">含水量：<span id="waterPct"></span></label>
+        <input type="range" id="waterSlider" min="0" max="1000" value="0">
+        <p class="water-result">要得到一瓶 500 毫升的水，需要处理约 <b id="soilKg"></b> 月壤</p>
+        <p class="water-sub" id="soilCompare"></p>
+        <div class="soil-bar" aria-hidden="true"><div id="soilBar"></div></div>
       </div>
     </div>
   </section>
@@ -619,6 +708,38 @@ playBtn.addEventListener('click', () => {
   });
   document.getElementById('impactClear').addEventListener('click', reset);
   reset();
+})();
+
+// ---------- 一瓶水要挖多少月壤 ----------
+(function () {
+  const slider = document.getElementById('waterSlider');
+  const pctEl = document.getElementById('waterPct');
+  const kgEl = document.getElementById('soilKg');
+  const cmpEl = document.getElementById('soilCompare');
+  const bar = document.getElementById('soilBar');
+  const btns = [...document.querySelectorAll('.water-calc .presets button')];
+  // 滑块按对数刻度：100 ppm（0.01%）到 100,000 ppm（10%）
+  const toPpm = v => Math.pow(10, 2 + 3 * v / 1000);
+  const toVal = ppm => Math.round((Math.log10(ppm) - 2) / 3 * 1000);
+  const fmtPct = ppm => ppm >= 10000 ? (ppm / 10000).toFixed(1) + '%' : Math.round(ppm) + ' ppm（' + (ppm / 10000).toFixed(3) + '%）';
+
+  function update() {
+    const ppm = toPpm(+slider.value);
+    const kg = 0.5 / (ppm / 1e6);
+    pctEl.textContent = fmtPct(ppm);
+    kgEl.textContent = kg >= 1000 ? (kg / 1000).toFixed(kg >= 10000 ? 0 : 1) + ' 吨' : Math.round(kg) + ' 公斤';
+    let cmp;
+    if (kg >= 1500) cmp = `差不多是 ${(kg / 1500).toFixed(1)} 辆小汽车那么重。`;
+    else if (kg >= 70) cmp = `差不多是 ${(kg / 70).toFixed(1)} 个成年人的体重。`;
+    else cmp = `大约 ${Math.max(1, Math.round(kg / 5))} 袋 5 公斤装的大米那么重。`;
+    cmpEl.textContent = cmp + ' 月壤的密度大约是每立方米 1.5 吨。';
+    // 进度条：挖得越多，条越长（对数）
+    bar.style.width = Math.min(100, Math.max(3, Math.log10(kg) / Math.log10(5000) * 100)) + '%';
+    btns.forEach(b => b.setAttribute('aria-pressed', String(Math.abs(toVal(+b.dataset.ppm) - +slider.value) < 3)));
+  }
+  btns.forEach(b => b.addEventListener('click', () => { slider.value = toVal(+b.dataset.ppm); update(); }));
+  slider.addEventListener('input', update);
+  update();
 })();
 </script>
 </body>
